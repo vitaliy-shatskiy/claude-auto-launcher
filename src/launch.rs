@@ -4,6 +4,7 @@
 mod args;
 pub mod frame;
 mod options;
+mod row_name;
 pub mod screen;
 
 use std::collections::BTreeMap;
@@ -12,58 +13,12 @@ use crate::config::Account;
 use crate::projects::StartContext;
 use crate::theme;
 
-pub use args::{LAUNCH_MODES, LaunchMode, PROJECT_SCREEN_OWN_KEYS, launch_args, launch_mode, launch_mode_table_errors};
+pub use args::{LAUNCH_MODES, LaunchMode, PROJECT_SCREEN_OWN_KEYS, apply_child_env, launch_args, launch_mode, launch_mode_table_errors};
 pub use options::{
     OptionText, availability_snap, default_model_key, default_model_unavailable, hidden_families, honest_default_label,
     is_hidden_row_value, step_launch_value, step_option, visible_row_values,
 };
-
-/// The rows of the launch screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum RowName {
-    Account,
-    Remote,
-    /// projectScreen onDemand only: what the launch does; never remembered.
-    Action,
-    Model,
-    Effort,
-    Advisor,
-    Permission,
-    Mode,
-    /// A plugin's row: the index over every plugin row in config order (`plugins::Plugins`).
-    Plugin(u16),
-}
-
-impl RowName {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Account => "Account",
-            Self::Remote => "Remote",
-            Self::Action => "Action",
-            Self::Model => "Model",
-            Self::Effort => "Effort",
-            Self::Advisor => "Advisor",
-            Self::Permission => "Permission",
-            Self::Mode => "Mode",
-            Self::Plugin(_) => "Plugin",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Self> {
-        [
-            Self::Account,
-            Self::Remote,
-            Self::Action,
-            Self::Model,
-            Self::Effort,
-            Self::Advisor,
-            Self::Permission,
-            Self::Mode,
-        ]
-        .into_iter()
-        .find(|r| r.as_str().eq_ignore_ascii_case(s))
-    }
-}
+pub use row_name::RowName;
 
 /// The action row value that opens the project screen (`projectScreen` onDemand).
 pub const PROJECT_ACTION: &str = "project";

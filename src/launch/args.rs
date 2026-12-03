@@ -2,6 +2,7 @@
 
 use super::options::{default_model_key, default_model_unavailable};
 use super::{LaunchState, Roster, RowName, UNAVAILABLE_DEFAULT_ADVISOR};
+use crate::types::ChildEnv;
 
 /// One launch mode: the project screen's action field values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +80,13 @@ pub fn launch_mode_table_errors(modes: &[LaunchMode], reserved: &[char]) -> Vec<
         }
     }
     errors
+}
+
+/// The rows that reach the child as environment, never as arguments: advisor `off`.
+pub fn apply_child_env(state: &LaunchState, child: &mut ChildEnv) {
+    if state.advisor.eq_ignore_ascii_case("off") {
+        child.set("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1");
+    }
 }
 
 /// A default state yields only `--model`: the model row has no `default`, so `settings_model`

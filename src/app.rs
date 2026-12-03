@@ -294,9 +294,7 @@ fn launch(run: &Run) -> i32 {
             }
             saved
         };
-        if o.state.advisor.eq_ignore_ascii_case("off") {
-            child.set("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1");
-        }
+        crate::launch::apply_child_env(&o.state, &mut child);
         choice.clone_from(&o.state.account);
         if run.cfg.remote {
             match o.state.remote.as_str() {
