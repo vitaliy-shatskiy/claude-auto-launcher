@@ -70,7 +70,7 @@ impl RowDef {
             values: values.iter().map(|v| (*v).to_owned()).collect(),
             labels: BTreeMap::new(),
             args: BTreeMap::new(),
-            // A row starts on its first value; only the model row, built empty, sets its own.
+            // A row starts on its first value; the model row (built empty) and a plugin row set their own.
             fresh: values.first().map_or(String::new(), |v| (*v).to_owned()),
         }
     }
@@ -161,8 +161,7 @@ pub struct Roster {
     pins: BTreeMap<RowName, String>,
     tints: BTreeMap<String, String>,
     default_account: String,
-    /// Each plugin row's default and API key, by its index.
-    plugin_defaults: BTreeMap<u16, String>,
+    /// Each plugin row's API key, by its index; its default is its row's `fresh`.
     plugin_keys: BTreeMap<u16, String>,
 }
 
@@ -192,7 +191,6 @@ impl Roster {
             pins: BTreeMap::new(),
             tints,
             default_account,
-            plugin_defaults: BTreeMap::new(),
             plugin_keys: BTreeMap::new(),
         }
     }
@@ -228,7 +226,10 @@ impl Roster {
 
     /// A plugin row's `<plugin>.<row>` key and default.
     pub fn plugin_row(&self, index: u16) -> Option<(&str, &str)> {
-        Some((self.plugin_keys.get(&index)?.as_str(), self.plugin_defaults.get(&index)?.as_str()))
+        Some((
+            self.plugin_keys.get(&index)?.as_str(),
+            self.def(RowName::Plugin(index))?.fresh.as_str(),
+        ))
     }
 
     pub fn default_account(&self) -> &str {
@@ -263,9 +264,8 @@ impl Roster {
     /// A plugin row after every other row; its name is the next `RowName::Plugin` index.
     /// `key` (`<plugin>.<row>`) names it to a client of the headless API.
     pub fn add_plugin_row(&mut self, key: &str, label: &str, values: &[String], default: &str) -> Option<RowName> {
-        let index = u16::try_from(self.plugin_defaults.len()).ok()?;
+        let index = u16::try_from(self.plugin_keys.len()).ok()?;
         let name = RowName::Plugin(index);
-        self.plugin_defaults.insert(index, default.to_owned());
         self.plugin_keys.insert(index, key.to_owned());
         self.rows.push(RowDef {
             name,
@@ -328,8 +328,8 @@ impl Roster {
     /// launch), unless `hiddenValues` pins a value on a row the screen does not show.
     pub fn new_state(&self) -> LaunchState {
         let mut s = LaunchState::fresh(&self.default_account);
-        for (i, v) in &self.plugin_defaults {
-            s.set(RowName::Plugin(*i), v);
+        for d in self.rows.iter().filter(|d| matches!(d.name, RowName::Plugin(_))) {
+            s.set(d.name, &d.fresh);
         }
         for (name, v) in &self.pins {
             let def = (*name != RowName::Account && self.row(*name).is_none())
