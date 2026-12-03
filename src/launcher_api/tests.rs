@@ -256,6 +256,13 @@ fn the_state_carries_the_request_and_the_remembered_remote() {
     );
 }
 
+#[test]
+fn a_run_launches_code_mode_as_remembered() {
+    let prefs = parse_prefs(r#"{"Version":2,"Account":"main","Profiles":{"main":{"CodeMode":"on"}}}"#);
+    let state = resolve_run(&request(), &roster(), &Limits::new(), &prefs).unwrap();
+    assert_eq!(state.get(RowName::CodeMode), "on");
+}
+
 struct Options {
     limits: Limits,
     labels: BTreeMap<String, DefaultLabels>,
