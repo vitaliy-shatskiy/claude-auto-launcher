@@ -227,10 +227,7 @@ fn the_schema_enums_and_defaults_are_the_codes() {
         strings(&p["accounts"]["items"]["properties"]["tint"]["enum"]),
         sorted(ALLOWED_TINTS.map(str::to_owned))
     );
-    assert_eq!(
-        strings(&p["rows"]["items"]["enum"]),
-        sorted(CONFIG_ROWS.map(|r| r.as_str().to_lowercase()))
-    );
+    assert_eq!(strings(&p["rows"]["items"]["enum"]), sorted(CONFIG_ROWS.map(RowName::key)));
     assert_eq!(
         strings(&p["modelOrder"]["items"]["enum"]),
         sorted(MODEL_FAMILY_KEYS.map(|(f, _)| f.to_owned()))

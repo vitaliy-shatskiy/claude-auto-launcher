@@ -436,7 +436,7 @@ fn name_list<T: Copy + PartialEq>(raw: &Value, key: &str, what: &str, known: &[(
 
 /// `rows`: account is always drawn, first when unlisted.
 fn row_list(raw: &Value, warnings: &mut Vec<String>) -> Option<Vec<RowName>> {
-    let lower: Vec<String> = CONFIG_ROWS.iter().map(|r| r.as_str().to_lowercase()).collect();
+    let lower: Vec<String> = CONFIG_ROWS.iter().map(|r| r.key()).collect();
     let known: Vec<(&str, RowName)> = lower.iter().map(String::as_str).zip(CONFIG_ROWS).collect();
     let mut rows = name_list(raw, "rows", "row name(s)", &known, warnings)?;
     if !rows.contains(&RowName::Account) {
@@ -740,11 +740,8 @@ pub fn save_keys(path: &str, keys: &[(&str, Value)]) -> std::io::Result<()> {
 /// Writes config `rows` and `hiddenValues` (lower-case row names; the key dropped when empty),
 /// every other key untouched.
 pub fn save_rows(path: &str, rows: &[RowName], hidden: &BTreeMap<RowName, String>) -> std::io::Result<()> {
-    let names: Vec<String> = rows.iter().map(|r| r.as_str().to_lowercase()).collect();
-    let pins: serde_json::Map<String, Value> = hidden
-        .iter()
-        .map(|(r, v)| (r.as_str().to_lowercase(), Value::String(v.clone())))
-        .collect();
+    let names: Vec<String> = rows.iter().map(|r| r.key()).collect();
+    let pins: serde_json::Map<String, Value> = hidden.iter().map(|(r, v)| (r.key(), Value::String(v.clone()))).collect();
     update_config(path, |obj| {
         obj.insert("rows".into(), serde_json::json!(names));
         if pins.is_empty() {

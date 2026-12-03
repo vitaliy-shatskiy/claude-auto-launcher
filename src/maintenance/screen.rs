@@ -259,8 +259,8 @@ impl<'a> MaintScreen<'a> {
         let (ok, text) = match crate::ui::screen_loop::run(&mut editor, term) {
             Ok(Some((rows, hidden))) => match self.ops.save_rows(&rows, &hidden) {
                 Ok(()) => {
-                    let mut parts = vec![rows.iter().map(|r| r.as_str().to_lowercase()).collect::<Vec<_>>().join(", ")];
-                    parts.extend(hidden.iter().map(|(r, v)| format!("hidden {} -> {v}", r.as_str().to_lowercase())));
+                    let mut parts = vec![rows.iter().map(|r| r.key()).collect::<Vec<_>>().join(", ")];
+                    parts.extend(hidden.iter().map(|(r, v)| format!("hidden {} -> {v}", r.key())));
                     (
                         true,
                         format!("launch rows saved: {} - shown on return to the launch screen", parts.join("; ")),

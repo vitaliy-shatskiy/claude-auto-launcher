@@ -36,6 +36,11 @@ impl RowName {
         }
     }
 
+    /// The row's name in config, the launcher API's JSON and messages: `as_str` lower-cased (`codemode`).
+    pub fn key(self) -> String {
+        self.as_str().to_ascii_lowercase()
+    }
+
     /// A built-in row by its name, any case; plugin rows have no name here.
     pub fn parse(s: &str) -> Option<Self> {
         CONFIG_ROWS

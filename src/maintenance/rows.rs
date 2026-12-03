@@ -186,7 +186,7 @@ impl Screen for RowsEditor {
         let mut body: Vec<String> = Vec::new();
         for (i, (row, on)) in self.entries.iter().enumerate() {
             let mark = if i == self.index() { g.cursor } else { ' ' };
-            let name = row.as_str().to_lowercase();
+            let name = row.key();
             let glyph = if *on { g.on } else { g.off };
             let lead = format!(" {mark} {glyph} {name:<12}");
             let mut cells = Vec::new();
