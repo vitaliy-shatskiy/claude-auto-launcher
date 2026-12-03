@@ -1,11 +1,31 @@
-//! The no-UI prompts: the account letters, then the remote question.
+//! The no-UI prompts: the account letters, then the remote question; the arguments of a start without the screen.
 
 use std::collections::BTreeMap;
 
 use crate::config;
+use crate::launch::{RowName, launch_args};
 use crate::out::{self, Fg};
 
 use super::Run;
+
+/// The fallback prompts and the plain no-screen start: the account's settings default, as Enter
+/// on the screen would launch it.
+pub(super) fn plain_start_args(run: &Run, choice: &str) -> Vec<String> {
+    let root = run.cfg.accounts.iter().find(|a| a.key == choice).map_or("", |a| a.root.as_str());
+    let labels = crate::env::default_labels(&std::path::Path::new(root).join("settings.json"));
+    let mut state = run.roster.new_state();
+    state.set(RowName::Account, choice);
+    let label = |k: &str| labels.get(k).map_or("", String::as_str);
+    launch_args(
+        &run.roster,
+        &state,
+        None,
+        false,
+        None,
+        label(crate::env::MODEL_ID),
+        label("Advisor"),
+    )
+}
 
 /// The no-UI prompts: the roster's account letters, then the remote question.
 pub(super) fn fallback_prompts(run: &Run, choice: &mut String, remote: &mut bool, qr: &mut bool, stop: &mut bool) {

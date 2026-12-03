@@ -2,7 +2,7 @@
   "version": 1,
   "counts": {
     "rs-map-err-to-string": 4,
-    "rs-max-lines:src/app.rs": 522,
+    "rs-max-lines:src/app.rs": 505,
     "rs-max-lines:src/config.rs": 787,
     "rs-max-lines:src/config/tests.rs": 615,
     "rs-max-lines:src/env/secrets.rs": 604,

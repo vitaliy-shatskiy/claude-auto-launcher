@@ -407,24 +407,7 @@ fn launch(run: &Run) -> i32 {
                 &default_advisor,
             )
         }
-        // The fallback prompts and the plain no-screen start: the account's settings default, as
-        // Enter on the screen would launch it.
-        None if run.args.is_empty() => {
-            let root = run.cfg.accounts.iter().find(|a| a.key == choice).map_or("", |a| a.root.as_str());
-            let labels = crate::env::default_labels(&std::path::Path::new(root).join("settings.json"));
-            let mut state = run.roster.new_state();
-            state.set(RowName::Account, &choice);
-            let label = |k: &str| labels.get(k).map_or("", String::as_str);
-            launch_args(
-                &run.roster,
-                &state,
-                None,
-                false,
-                None,
-                label(crate::env::MODEL_ID),
-                label("Advisor"),
-            )
-        }
+        None if run.args.is_empty() => prompts::plain_start_args(run, &choice),
         None => run.args.clone(),
     };
     launch_argv.extend(plugin_args);
