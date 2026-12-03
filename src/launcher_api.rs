@@ -113,18 +113,9 @@ fn plugin_rows_json(roster: &Roster) -> Vec<Value> {
         .collect()
 }
 
-fn field(name: RowName) -> &'static str {
-    match name {
-        RowName::Account => "account",
-        RowName::Remote => "remote",
-        RowName::Action => "action",
-        RowName::Model => "model",
-        RowName::Effort => "effort",
-        RowName::Advisor => "advisor",
-        RowName::Permission => "permission",
-        RowName::Mode => "mode",
-        RowName::Plugin(_) => "plugin",
-    }
+/// A row's JSON name: its `RowName` lower-cased (`codemode`, `permission`).
+fn field(name: RowName) -> String {
+    name.as_str().to_ascii_lowercase()
 }
 
 /// One account's remembered rows on a fresh state, the way its tab shows them on the screen.
@@ -135,7 +126,7 @@ fn account_state(prefs_file: &Prefs, account: &str, roster: &Roster) -> LaunchSt
         ..Prefs::default()
     };
     let mut state = roster.new_state();
-    account.clone_into(&mut state.account);
+    state.set(RowName::Account, account);
     prefs::merge_prefs(&mut state, &one, roster, 0);
     state
 }
@@ -178,7 +169,7 @@ pub fn resolve_run(req: &RunRequest, roster: &Roster, limits: &Limits, prefs_fil
         state.set(name, canon);
     }
     let mode = launch_mode(&req.action).ok_or_else(|| format!("action: '{}' is not one of {}", req.action, action_names().join(", ")))?;
-    mode.name.clone_into(&mut state.action);
+    state.set(RowName::Action, mode.name);
     match (&req.resume_id, mode.picks_session) {
         (None, true) => return Err(format!("resumeId: required with action {}", mode.name)),
         (Some(_), false) => return Err(format!("resumeId: only with action {}", resume_name())),
@@ -220,7 +211,7 @@ fn hidden_json(roster: &Roster, have: Option<&[String]>) -> Map<String, Value> {
             let shown = offered(roster, row, have);
             let mut gone = offered(roster, row, None);
             gone.retain(|v| !shown.contains(v));
-            (!gone.is_empty()).then(|| (field(row.name).to_owned(), json!(gone)))
+            (!gone.is_empty()).then(|| (field(row.name), json!(gone)))
         })
         .collect()
 }
@@ -235,7 +226,7 @@ fn default_labels_json(roster: &Roster, have: Option<&[String]>, labels: Option<
         .filter(|row| row.has("default") && labels.contains_key(row.name.as_str()))
         .filter_map(|row| {
             let resolved = text.text(roster, row, "default");
-            (!resolved.eq_ignore_ascii_case("default")).then(|| (field(row.name).to_owned(), json!(format!("default ({resolved})"))))
+            (!resolved.eq_ignore_ascii_case("default")).then(|| (field(row.name), json!(format!("default ({resolved})"))))
         })
         .collect()
 }
@@ -256,7 +247,7 @@ fn prefs_json(
     if !rows.iter().any(|r| state.is_restored(*r)) {
         return Map::new();
     }
-    rows.iter().map(|r| (field(*r).to_owned(), json!(state.pick(*r)))).collect()
+    rows.iter().map(|r| (field(*r), json!(state.pick(*r)))).collect()
 }
 
 /// The model a launch without a pick runs: the row key the screen selects, or the `settings.json`

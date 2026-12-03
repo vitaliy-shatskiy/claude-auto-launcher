@@ -64,7 +64,12 @@ fn hidden_mode_row_launches_normal() {
     };
     crate::prefs::merge_prefs(&mut s, &prefs, &r, 0);
     assert_eq!(
-        (s.mode.as_str(), s.permission.as_str(), s.remote.as_str(), s.effort.as_str()),
+        (
+            s.get(RowName::Mode),
+            s.get(RowName::Permission),
+            s.get(RowName::Remote),
+            s.get(RowName::Effort)
+        ),
         ("normal", "default", "on", "max"),
         "a hidden row keeps its default, never a remembered pick"
     );
@@ -89,9 +94,9 @@ fn the_action_row_follows_account_and_remote_and_project_adds_no_argument() {
         "new project continue resume worktree"
     );
     assert!(!PROFILE_FIELDS.contains(&RowName::Action), "never remembered");
-    assert_eq!(r.new_state().action, "new", "Enter at once launches new");
+    assert_eq!(r.new_state().get(RowName::Action), "new", "Enter at once launches new");
     let mut s = r.new_state();
-    s.action = PROJECT_ACTION.into();
+    s.set(RowName::Action, PROJECT_ACTION);
     assert_eq!(launch_args(&r, &s, None, false, None, "", "").join(" "), "--model opus[1m]");
     let mut only = four();
     only.apply_rows(&[RowName::Model, RowName::Account]);
@@ -128,7 +133,7 @@ fn a_fresh_or_remembered_default_model_snaps_to_the_settings_family() {
     ] {
         let mut s = r.new_state();
         availability_snap(&r, &mut s, have.map(Vec::as_slice), raw);
-        assert_eq!(s.model, key, "{raw}");
+        assert_eq!(s.get(RowName::Model), key, "{raw}");
     }
 }
 
@@ -138,7 +143,7 @@ fn an_explicit_pick_survives_the_snap() {
     let mut picked = r.new_state();
     picked.set(RowName::Model, "haiku");
     availability_snap(&r, &mut picked, None, "opus");
-    assert_eq!(picked.model, "haiku");
+    assert_eq!(picked.get(RowName::Model), "haiku");
 }
 
 #[test]
@@ -147,7 +152,7 @@ fn a_settings_model_that_is_no_family_alias_selects_no_cell_and_passes_verbatim(
     for raw in ["opusplan", "claude-opus-4-5-20251101"] {
         let mut s = r.new_state();
         availability_snap(&r, &mut s, None, raw);
-        assert_eq!(s.model, "default", "{raw}: no row cell is selected");
+        assert_eq!(s.get(RowName::Model), "default", "{raw}: no row cell is selected");
         assert_eq!(launch_args(&r, &s, None, false, None, raw, "").join(" "), format!("--model {raw}"));
     }
 }
@@ -158,12 +163,16 @@ fn a_family_the_model_order_leaves_out_falls_to_the_pin() {
     r.apply_model_order(&["haiku".to_owned(), "opus".to_owned()]);
     let mut s = r.new_state();
     availability_snap(&r, &mut s, None, "sonnet");
-    assert_eq!(s.model, "opus1m");
+    assert_eq!(s.get(RowName::Model), "opus1m");
     let mut no_opus = four();
     no_opus.apply_model_order(&["haiku".to_owned(), "fable".to_owned()]);
     let mut s = no_opus.new_state();
     availability_snap(&no_opus, &mut s, None, "sonnet");
-    assert_eq!(s.model, "haiku", "neither the family nor opus listed: the first listed");
+    assert_eq!(
+        s.get(RowName::Model),
+        "haiku",
+        "neither the family nor opus listed: the first listed"
+    );
 }
 
 #[test]
@@ -177,38 +186,38 @@ fn an_unreadable_settings_default_snaps_to_the_opus_pin() -> std::io::Result<()>
     let r = four();
     let mut s = r.new_state();
     availability_snap(&r, &mut s, None, labels.get(crate::env::MODEL_ID).map_or("", String::as_str));
-    assert_eq!(s.model, "opus1m");
+    assert_eq!(s.get(RowName::Model), "opus1m");
     Ok(())
 }
 
 #[test]
 fn each_row_maps_to_its_flag() {
     let r = four();
-    assert_eq!(args(&r, |s| s.model = "opus1m".into()), "--model opus[1m]");
-    assert_eq!(args(&r, |s| s.model = "sonnet1m".into()), "--model sonnet[1m]");
+    assert_eq!(args(&r, |s| s.set(RowName::Model, "opus1m")), "--model opus[1m]");
+    assert_eq!(args(&r, |s| s.set(RowName::Model, "sonnet1m")), "--model sonnet[1m]");
     assert_eq!(
-        args(&r, |s| s.permission = "bypass".into()),
+        args(&r, |s| s.set(RowName::Permission, "bypass")),
         "--model opus[1m] --permission-mode bypassPermissions"
     );
     assert_eq!(
-        args(&r, |s| s.advisor = "off".into()),
+        args(&r, |s| s.set(RowName::Advisor, "off")),
         "--model opus[1m]",
         "off is an environment variable"
     );
-    assert_eq!(args(&r, |s| s.action = "continue".into()), "--model opus[1m] -c");
-    assert_eq!(args(&r, |s| s.action = "worktree".into()), "--model opus[1m] -w");
+    assert_eq!(args(&r, |s| s.set(RowName::Action, "continue")), "--model opus[1m] -c");
+    assert_eq!(args(&r, |s| s.set(RowName::Action, "worktree")), "--model opus[1m] -w");
     assert_eq!(
-        args(&r, |s| s.action = "resume".into()),
+        args(&r, |s| s.set(RowName::Action, "resume")),
         "--model opus[1m]",
         "resume without an id adds nothing"
     );
     assert_eq!(
         args(&r, |s| {
-            s.model = "opus1m".into();
-            s.effort = "ultracode".into();
-            s.advisor = "fable".into();
-            s.permission = "plan".into();
-            s.mode = "safe".into();
+            s.set(RowName::Model, "opus1m");
+            s.set(RowName::Effort, "ultracode");
+            s.set(RowName::Advisor, "fable");
+            s.set(RowName::Permission, "plan");
+            s.set(RowName::Mode, "safe");
         }),
         "--model opus[1m] --effort ultracode --advisor fable --permission-mode plan --safe-mode"
     );
@@ -218,7 +227,7 @@ fn each_row_maps_to_its_flag() {
 fn resume_carries_id_and_fork() {
     let r = four();
     let mut s = r.new_state();
-    s.action = "resume".into();
+    s.set(RowName::Action, "resume");
     assert_eq!(
         launch_args(&r, &s, Some("abc123"), true, None, "", "").join(" "),
         "--model opus[1m] --resume abc123 --fork-session"
@@ -311,10 +320,17 @@ fn a_pin_wins_over_a_remembered_value_and_the_remote_pin_needs_the_remote_row() 
         ..crate::prefs::Prefs::default()
     };
     crate::prefs::merge_prefs(&mut s, &prefs, &r, 0);
-    assert_eq!((s.effort.as_str(), s.model.as_str(), s.remote.as_str()), ("low", "haiku", "off"));
+    assert_eq!(
+        (s.get(RowName::Effort), s.get(RowName::Model), s.get(RowName::Remote)),
+        ("low", "haiku", "off")
+    );
     let mut no_remote = Roster::new(&[], false, None);
     no_remote.set_hidden_values(&pinned(&[(RowName::Remote, "off")]));
-    assert_eq!(no_remote.new_state().remote, "on", "remote feature off: no row, no pin");
+    assert_eq!(
+        no_remote.new_state().get(RowName::Remote),
+        "on",
+        "remote feature off: no row, no pin"
+    );
 }
 
 #[test]
@@ -324,7 +340,7 @@ fn a_pinned_model_of_a_family_the_account_lacks_snaps_like_a_remembered_one() {
     r.set_hidden_values(&pinned(&[(RowName::Model, "fable")]));
     let mut s = r.new_state();
     availability_snap(&r, &mut s, Some(&[]), "fable");
-    assert_eq!(s.model, "opus1m");
+    assert_eq!(s.get(RowName::Model), "opus1m");
     let none: Vec<String> = Vec::new();
     assert_eq!(
         launch_args(&r, &s, None, false, Some(&none), "fable", "").join(" "),
@@ -341,11 +357,11 @@ fn step_wraps_and_skips_hidden_fable() {
     let none: Vec<String> = Vec::new();
     let labels = DefaultLabels::new();
     let ctx = OptionText::plain(Some(&none), &labels);
-    s.model = "opus1m".into();
+    s.set(RowName::Model, "opus1m");
     step_launch_value(&r, &mut s, 1, &ctx);
-    assert_eq!(s.model, "haiku", "fable is hidden on this account; wraps");
+    assert_eq!(s.get(RowName::Model), "haiku", "fable is hidden on this account; wraps");
     step_launch_value(&r, &mut s, -1, &ctx);
-    assert_eq!(s.model, "opus1m", "wraps backwards over the hidden fable");
+    assert_eq!(s.get(RowName::Model), "opus1m", "wraps backwards over the hidden fable");
 }
 
 #[test]
@@ -360,9 +376,9 @@ fn folded_twin_takes_the_default_slot_and_stepping_onto_it_stores_the_twin() {
     );
     let mut s = r.new_state();
     s.row = 3;
-    s.effort = "medium".into();
+    s.set(RowName::Effort, "medium");
     step_launch_value(&r, &mut s, 1, &ctx);
-    assert_eq!(s.effort, "high");
+    assert_eq!(s.get(RowName::Effort), "high");
     assert!(is_hidden_row_value(&r, row, "high", &ctx));
 }
 
@@ -370,10 +386,10 @@ fn folded_twin_takes_the_default_slot_and_stepping_onto_it_stores_the_twin() {
 fn snap_resets_hidden_family_and_its_mark() {
     let r = four();
     let mut s = r.new_state();
-    s.model = "fable".into();
+    s.set(RowName::Model, "fable");
     s.restored = vec!["Model".into(), "Effort".into()];
     availability_snap(&r, &mut s, Some(&[]), "");
-    assert_eq!(s.model, "opus1m");
+    assert_eq!(s.get(RowName::Model), "opus1m");
     assert_eq!(s.restored, ["Effort"]);
 }
 
@@ -424,7 +440,7 @@ fn default_advisor_pins_opus_when_account_lacks_fable() {
     assert_eq!(run(Some(&["fable".to_owned()]), "fable"), "");
     assert_eq!(run(Some(&none), "opus"), "");
     let mut off = r.new_state();
-    off.advisor = "off".into();
+    off.set(RowName::Advisor, "off");
     assert_eq!(
         launch_args(&r, &off, None, false, Some(&none), "", "fable")[2..].join(" "),
         "",

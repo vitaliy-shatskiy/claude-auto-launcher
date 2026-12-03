@@ -178,7 +178,7 @@ fn the_answer_redraws_header_and_model_row_and_keeps_the_selection() {
     let last = t.frames().last().unwrap();
     assert!(has(last, "Claude Code 2.1.2") && has(last, "Haiku 9.9"), "{last:#?}");
     assert_eq!(t.frames().len(), t.painted + 1, "exactly one redraw for the answer");
-    assert_eq!(out.model, "haiku");
+    assert_eq!(out.get(RowName::Model), "haiku");
     assert_eq!(out.row, 2);
 }
 

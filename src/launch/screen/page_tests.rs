@@ -143,7 +143,7 @@ fn at_160x40_a_click_selects_the_drawn_cell_and_the_footer_acts_only_where_drawn
     let old_footer = ey + 1;
     let mut t = term((160, 40), vec![click(mx, my), click(ex, old_footer), key(vk::ENTER)]);
     let out = drive(&mut t, (160, 40)).0.unwrap();
-    assert_eq!(out.effort, "max", "the click landed on the drawn cell");
+    assert_eq!(out.get(RowName::Effort), "max", "the click landed on the drawn cell");
     let mut t = term((160, 40), vec![click(ex, ey), key(vk::ENTER)]);
     assert!(drive(&mut t, (160, 40)).0.is_none(), "esc at the drawn footer quits");
 }
@@ -153,7 +153,11 @@ fn on_a_huge_terminal_clicks_count_from_the_top_left_page() {
     let f = frame_at((400, 150));
     let (mx, my) = cell(&f, "Effort", "max");
     let mut t = term((400, 150), vec![click(mx, my), key(vk::ENTER)]);
-    assert_eq!(drive(&mut t, (400, 150)).0.unwrap().effort, "max", "the page starts at column 0");
+    assert_eq!(
+        drive(&mut t, (400, 150)).0.unwrap().get(RowName::Effort),
+        "max",
+        "the page starts at column 0"
+    );
 }
 
 #[test]

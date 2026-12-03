@@ -54,6 +54,8 @@ pub struct RowDef {
     pub values: Vec<String>,
     pub labels: BTreeMap<String, String>,
     pub args: BTreeMap<String, String>,
+    /// What a fresh launch state holds for this row.
+    pub fresh: String,
 }
 
 impl RowDef {
@@ -64,6 +66,8 @@ impl RowDef {
             values: values.iter().map(|v| (*v).to_owned()).collect(),
             labels: BTreeMap::new(),
             args: BTreeMap::new(),
+            // A row starts on its first value; only the model row, built empty, sets its own.
+            fresh: values.first().map_or(String::new(), |v| (*v).to_owned()),
         }
     }
 
@@ -84,7 +88,9 @@ fn base_rows() -> Vec<RowDef> {
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect::<BTreeMap<_, _>>()
     };
+    // The model row has no `default` value: `availability_snap` or the launch resolves it.
     let mut model = RowDef::plain(RowName::Model, "model", &[]);
+    model.fresh = "default".into();
     model.values.extend(MODEL_FAMILY_KEYS.iter().map(|(_, k)| (*k).to_owned()));
     model.labels = pairs(&[
         ("fable", "Fable 5.2"),
@@ -114,6 +120,24 @@ fn base_rows() -> Vec<RowDef> {
         ),
         RowDef::plain(RowName::Mode, "mode", &["normal", "safe"]),
     ]
+}
+
+fn remote_row() -> RowDef {
+    RowDef::plain(RowName::Remote, "remote", &["on", "off", "on+QR", "stop server"])
+}
+
+/// `projectScreen` onDemand: `new` first; `project` opens the project screen for that one launch.
+fn action_row() -> RowDef {
+    let values: Vec<&str> = std::iter::once(LAUNCH_MODES[0].name)
+        .chain(std::iter::once(PROJECT_ACTION))
+        .chain(LAUNCH_MODES.iter().skip(1).map(|m| m.name))
+        .collect();
+    RowDef::plain(RowName::Action, "action", &values)
+}
+
+/// Every built-in row, shown or not: where a fresh state takes its values.
+fn every_row() -> impl Iterator<Item = RowDef> {
+    base_rows().into_iter().chain([remote_row(), action_row()])
 }
 
 /// The model row key a 'default' launch pins on an account lacking the default's family.
@@ -154,7 +178,7 @@ impl Roster {
             acct.values = visible;
         }
         if remote {
-            rows.insert(1, RowDef::plain(RowName::Remote, "remote", &["on", "off", "on+QR", "stop server"]));
+            rows.insert(1, remote_row());
         }
         let tints = accounts.iter().map(|a| (a.key.clone(), a.tint.clone())).collect();
         Self {
@@ -244,6 +268,7 @@ impl Roster {
             values: values.to_vec(),
             labels: BTreeMap::new(),
             args: BTreeMap::new(),
+            fresh: default.to_owned(),
         });
         Some(name)
     }
@@ -259,11 +284,7 @@ impl Roster {
     /// opens the project screen for that one launch; it adds no claude argument.
     pub fn add_action_row(&mut self) {
         let after = self.action_slot();
-        let values: Vec<&str> = std::iter::once(LAUNCH_MODES[0].name)
-            .chain(std::iter::once(PROJECT_ACTION))
-            .chain(LAUNCH_MODES.iter().skip(1).map(|m| m.name))
-            .collect();
-        self.rows.insert(after, RowDef::plain(RowName::Action, "action", &values));
+        self.rows.insert(after, action_row());
     }
 
     /// `modelOrder`: the model row lists these families in this order; an unlisted family is no
@@ -339,14 +360,8 @@ pub struct Stash {
 /// What the launch screen edits and the launch reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchState {
-    pub account: String,
-    pub model: String,
-    pub effort: String,
-    pub advisor: String,
-    pub permission: String,
-    pub remote: String,
-    pub action: String,
-    pub mode: String,
+    /// Every row's value, a plugin row's under `RowName::Plugin`; plugin rows are never remembered.
+    values: BTreeMap<RowName, String>,
     pub row: usize,
     /// Footer button under the mouse (-1 none), row (-1 none), option value ('' none).
     pub hover: i32,
@@ -361,8 +376,6 @@ pub struct LaunchState {
     /// The context `projects::update_start_selection` re-applies the start rule with on a tab
     /// switch (`$script:LaunchStartContext`); `None` until the start selection ran.
     pub start: Option<StartContext>,
-    /// Plugin row values by row index; never remembered.
-    pub plugin_rows: BTreeMap<u16, String>,
     /// What the home's projects panel picked on a wide page: the project screen is skipped. Never
     /// remembered.
     pub home_pick: Option<crate::projects::ProjectChoice>,
@@ -376,15 +389,10 @@ pub struct LaunchState {
 
 impl LaunchState {
     pub fn fresh(account: &str) -> Self {
+        let mut values: BTreeMap<RowName, String> = every_row().map(|d| (d.name, d.fresh)).collect();
+        values.insert(RowName::Account, account.to_owned());
         Self {
-            account: account.to_owned(),
-            model: "default".into(),
-            effort: "default".into(),
-            advisor: "default".into(),
-            permission: "default".into(),
-            remote: "on".into(),
-            action: "new".into(),
-            mode: "normal".into(),
+            values,
             row: 0,
             hover: -1,
             hover_row: -1,
@@ -396,7 +404,6 @@ impl LaunchState {
             project_slug: String::new(),
             project_slugs: Vec::new(),
             start: None,
-            plugin_rows: BTreeMap::new(),
             home_pick: None,
             home_session: None,
             home_preview: None,
@@ -413,41 +420,24 @@ impl LaunchState {
         }
     }
 
+    /// A row's value; a row the state never held reads `""`.
     pub fn get(&self, row: RowName) -> &str {
-        match row {
-            RowName::Account => &self.account,
-            RowName::Remote => &self.remote,
-            RowName::Action => &self.action,
-            RowName::Model => &self.model,
-            RowName::Effort => &self.effort,
-            RowName::Advisor => &self.advisor,
-            RowName::Permission => &self.permission,
-            RowName::Mode => &self.mode,
-            RowName::Plugin(i) => self.plugin_rows.get(&i).map_or("", String::as_str),
-        }
+        self.values.get(&row).map_or("", String::as_str)
     }
 
     pub fn set(&mut self, row: RowName, value: &str) {
-        let slot = match row {
-            RowName::Plugin(i) => {
-                self.plugin_rows.insert(i, value.to_owned());
-                return;
-            }
-            RowName::Account => &mut self.account,
-            RowName::Remote => &mut self.remote,
-            RowName::Action => &mut self.action,
-            RowName::Model => {
-                self.model_snapped = false;
-                &mut self.model
-            }
-            RowName::Effort => &mut self.effort,
-            RowName::Advisor => &mut self.advisor,
-            RowName::Permission => &mut self.permission,
-            RowName::Mode => &mut self.mode,
-        };
-        value.clone_into(slot);
+        if row == RowName::Model {
+            self.model_snapped = false;
+        }
+        self.values.insert(row, value.to_owned());
     }
 
+    /// `set`, handing back the value it replaced.
+    pub fn replace(&mut self, row: RowName, value: &str) -> String {
+        let old = self.get(row).to_owned();
+        self.set(row, value);
+        old
+    }
     pub fn is_restored(&self, row: RowName) -> bool {
         self.restored.iter().any(|r| r.eq_ignore_ascii_case(row.as_str()))
     }

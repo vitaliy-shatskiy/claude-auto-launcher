@@ -62,7 +62,7 @@ fn option_rows(
 ) -> Vec<(usize, &'static str, String, Vec<CellSpan>)> {
     let state = inp.state;
     let label_width = roster.rows.iter().map(|r| r.label.len()).max().unwrap_or(0) + 3;
-    let limit = inp.limits.get(&state.account);
+    let limit = inp.limits.get(state.get(RowName::Account));
     let available = limit.and_then(|l| l.available_models.as_deref());
     let ctx = OptionText {
         default_model_label: inp.default_model_label,
@@ -198,9 +198,9 @@ pub fn launch_frame(roster: &Roster, inp: &LaunchFrameInput<'_>) -> Frame {
         },
     );
     let painter = |l: &str, enabled: bool| add_launch_color(l, enabled, &g, roster);
-    let account = layout::limit_line(&state.account, 30, inp.style.ascii);
+    let account = layout::limit_line(state.get(RowName::Account), 30, inp.style.ascii);
     let lim_inner = if wide { rw.saturating_sub(2) } else { fw.saturating_sub(2) };
-    let (lims, age) = limit_lines(inp.limits.get(&state.account), lim_inner, !wide);
+    let (lims, age) = limit_lines(inp.limits.get(state.get(RowName::Account)), lim_inner, !wide);
     let lim_need = lims.len() + usize::from(!age.is_empty()) + 2;
     let launch_need = launch_lines.len() + 2;
     let top_h = if wide { launch_need.max(lim_need) } else { launch_need };
@@ -420,7 +420,7 @@ fn account_strip(
                     Some(p) if with_percent => format!("{v} {p}%"),
                     _ => v.clone(),
                 };
-                if v.eq_ignore_ascii_case(&state.account) {
+                if v.eq_ignore_ascii_case(state.get(RowName::Account)) {
                     format!("[{text}]")
                 } else {
                     text
@@ -436,7 +436,7 @@ fn account_strip(
         .zip(&row.values)
         .map(|(c, v)| {
             // The selected account keeps its tint under the pointer: a click draws what a key draws.
-            if hovered_here && v.eq_ignore_ascii_case(&state.hover_value) && !v.eq_ignore_ascii_case(&state.account) {
+            if hovered_here && v.eq_ignore_ascii_case(&state.hover_value) && !v.eq_ignore_ascii_case(state.get(RowName::Account)) {
                 theme::add_hover_span(c)
             } else {
                 c.clone()

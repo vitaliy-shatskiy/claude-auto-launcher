@@ -203,10 +203,10 @@ pub fn availability_snap(roster: &Roster, state: &mut LaunchState, available: Op
             state.restored.retain(|r| !r.eq_ignore_ascii_case(rn.as_str()));
         }
     }
-    if state.model.eq_ignore_ascii_case("default")
+    if state.get(RowName::Model).eq_ignore_ascii_case("default")
         && let Some(key) = default_model_key(roster, settings_model, available)
     {
-        state.model = key;
+        state.set(RowName::Model, &key);
         state.model_snapped = true;
     }
 }

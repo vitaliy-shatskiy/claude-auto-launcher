@@ -84,7 +84,7 @@ pub fn launch_mode_table_errors(modes: &[LaunchMode], reserved: &[char]) -> Vec<
 
 /// The rows that reach the child as environment, never as arguments: advisor `off`.
 pub fn apply_child_env(state: &LaunchState, child: &mut ChildEnv) {
-    if state.advisor.eq_ignore_ascii_case("off") {
+    if state.get(RowName::Advisor).eq_ignore_ascii_case("off") {
         child.set("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1");
     }
 }
@@ -111,36 +111,36 @@ pub fn launch_args(
             .and_then(|r| r.args.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)))
             .map(|(_, v)| v.clone())
     };
-    let model_arg = arg_of(&state.model).or_else(|| match default_model_key(roster, settings_model, available) {
+    let model_arg = arg_of(state.get(RowName::Model)).or_else(|| match default_model_key(roster, settings_model, available) {
         Some(key) => arg_of(&key),
         None => Some(settings_model.trim().to_owned()),
     });
     if let Some(m) = model_arg {
         a.extend(["--model".to_owned(), m]);
     }
-    if !state.effort.eq_ignore_ascii_case("default") {
-        a.extend(["--effort".to_owned(), state.effort.clone()]);
+    if !state.get(RowName::Effort).eq_ignore_ascii_case("default") {
+        a.extend(["--effort".to_owned(), state.get(RowName::Effort).to_owned()]);
     }
-    let advisor = if state.advisor.eq_ignore_ascii_case("default") && default_model_unavailable(default_advisor, available) {
+    let advisor = if state.get(RowName::Advisor).eq_ignore_ascii_case("default") && default_model_unavailable(default_advisor, available) {
         UNAVAILABLE_DEFAULT_ADVISOR
     } else {
-        state.advisor.as_str()
+        state.get(RowName::Advisor)
     };
     if ["fable", "opus"].iter().any(|v| v.eq_ignore_ascii_case(advisor)) {
         a.extend(["--advisor".to_owned(), advisor.to_owned()]);
     }
-    if !state.permission.eq_ignore_ascii_case("default") {
-        let mode = if state.permission.eq_ignore_ascii_case("bypass") {
+    if !state.get(RowName::Permission).eq_ignore_ascii_case("default") {
+        let mode = if state.get(RowName::Permission).eq_ignore_ascii_case("bypass") {
             "bypassPermissions".to_owned()
         } else {
-            state.permission.clone()
+            state.get(RowName::Permission).to_owned()
         };
         a.extend(["--permission-mode".to_owned(), mode]);
     }
-    if state.mode.eq_ignore_ascii_case("safe") {
+    if state.get(RowName::Mode).eq_ignore_ascii_case("safe") {
         a.push("--safe-mode".into());
     }
-    if let Some(m) = launch_mode(&state.action).filter(|m| !m.flag.is_empty()) {
+    if let Some(m) = launch_mode(state.get(RowName::Action)).filter(|m| !m.flag.is_empty()) {
         if !m.picks_session {
             a.push(m.flag.into());
         } else if let Some(id) = resume_id.filter(|s| !s.is_empty()) {

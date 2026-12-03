@@ -217,22 +217,22 @@ impl<'a> LaunchScreen<'a> {
     }
 
     fn labels(&self) -> &DefaultLabels {
-        labels_of(&self.view, &self.state.account)
+        labels_of(&self.view, self.state.get(RowName::Account))
     }
 
     fn available(&self) -> Option<&[String]> {
-        available_of(&self.view, &self.state.account)
+        available_of(&self.view, self.state.get(RowName::Account))
     }
 
     /// One walk of the stepper, and the tab switch the account row is.
     fn walk(&mut self, delta: i64, count: usize) {
-        let leaving = self.state.account.clone();
+        let leaving = self.state.get(RowName::Account).to_owned();
         let ctx = OptionText::plain(available_of(&self.view, &leaving), labels_of(&self.view, &leaving));
         for _ in 0..count {
             step_launch_value(self.roster, &mut self.state, delta, &ctx);
         }
-        if self.roster.rows.get(self.state.row).is_some_and(|r| r.name == RowName::Account) && self.state.account != leaving {
-            let to = std::mem::replace(&mut self.state.account, leaving);
+        if self.roster.rows.get(self.state.row).is_some_and(|r| r.name == RowName::Account) && self.state.get(RowName::Account) != leaving {
+            let to = self.state.replace(RowName::Account, &leaving);
             prefs::switch_account(&mut self.state, &to, self.prefs, self.roster, self.now_ms);
         }
         self.cursor.index = i32::try_from(self.state.row).unwrap_or(0);
@@ -292,8 +292,8 @@ impl Screen for LaunchScreen<'_> {
         self.state.hover = self.cursor.hover;
         self.state.hover_row = self.cursor.hover_row;
         self.state.hover_value.clone_from(&self.cursor.hover_value);
-        let available = available_of(&self.view, &self.state.account);
-        let model = labels_of(&self.view, &self.state.account)
+        let available = available_of(&self.view, self.state.get(RowName::Account));
+        let model = labels_of(&self.view, self.state.get(RowName::Account))
             .get(crate::env::MODEL_ID)
             .map_or("", String::as_str);
         availability_snap(self.roster, &mut self.state, available, model);

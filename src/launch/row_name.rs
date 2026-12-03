@@ -1,5 +1,7 @@
 //! The launch screen's row names. Exports `RowName`.
 
+use super::CONFIG_ROWS;
+
 /// The rows of the launch screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RowName {
@@ -31,18 +33,11 @@ impl RowName {
         }
     }
 
+    /// A built-in row by its name, any case; plugin rows have no name here.
     pub fn parse(s: &str) -> Option<Self> {
-        [
-            Self::Account,
-            Self::Remote,
-            Self::Action,
-            Self::Model,
-            Self::Effort,
-            Self::Advisor,
-            Self::Permission,
-            Self::Mode,
-        ]
-        .into_iter()
-        .find(|r| r.as_str().eq_ignore_ascii_case(s))
+        CONFIG_ROWS
+            .into_iter()
+            .chain([Self::Action])
+            .find(|r| r.as_str().eq_ignore_ascii_case(s))
     }
 }

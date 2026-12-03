@@ -37,7 +37,7 @@ impl Drop for Tmp {
 fn work_save(path: &str) -> std::io::Result<()> {
     let r = four();
     let mut s = r.new_state();
-    s.effort = "max".into();
+    s.set(RowName::Effort, "max");
     save_prefs(path, &s, 60_000, &r).1
 }
 
@@ -69,7 +69,7 @@ fn save_keeps_other_profiles_and_previous_answer_for_default() {
     let prev =
         parse_prefs(r#"{"Version":2,"Account":"work","Profiles":{"work":{"Model":"fable","Effort":"default"},"low":{"Model":"haiku"}}}"#);
     let mut s = r.new_state();
-    s.remote = "stop server".into();
+    s.set(RowName::Remote, "stop server");
     let d = build_prefs_data(&prev, &s, 5, &r);
     assert_eq!(d["Profiles"]["low"]["Model"], "haiku");
     assert_eq!(d["Profiles"]["work"]["Model"], "fable", "default says nothing");
@@ -94,10 +94,10 @@ fn start(r: &Roster, prev: &Prefs, settings_model: &str, pick: Option<&str>) -> 
 fn a_snapped_model_is_never_saved_and_follows_the_settings_on_the_next_start() {
     let r = four();
     let (first, saved) = start(&r, &Prefs::default(), "opus", None);
-    assert_eq!(first.model, "opus1m", "the settings family is shown");
+    assert_eq!(first.get(RowName::Model), "opus1m", "the settings family is shown");
     assert!(saved.profiles["work"].get("Model").is_none(), "{:?}", saved.profiles);
     let (second, _) = start(&r, &saved, "sonnet", None);
-    assert_eq!(second.model, "sonnet1m", "settings.json changed between the starts");
+    assert_eq!(second.get(RowName::Model), "sonnet1m", "settings.json changed between the starts");
     assert_eq!(
         crate::launch::launch_args(&r, &second, None, false, None, "sonnet", "").join(" "),
         "--model sonnet[1m]"
@@ -110,7 +110,7 @@ fn a_picked_model_is_saved_and_wins_over_the_settings() {
     let (_, saved) = start(&r, &Prefs::default(), "opus", Some("haiku"));
     assert_eq!(saved.profiles["work"]["Model"], "haiku");
     let (again, _) = start(&r, &saved, "sonnet", None);
-    assert_eq!(again.model, "haiku");
+    assert_eq!(again.get(RowName::Model), "haiku");
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn a_remembered_default_is_no_pick() {
     let r = four();
     let old = parse_prefs(r#"{"Version":2,"Account":"work","Profiles":{"work":{"Model":"default","Effort":"max"}}}"#);
     let (s, saved) = start(&r, &old, "sonnet", None);
-    assert_eq!(s.model, "sonnet1m");
+    assert_eq!(s.get(RowName::Model), "sonnet1m");
     assert!(saved.profiles["work"].get("Model").is_none(), "{:?}", saved.profiles);
 }
 
@@ -130,7 +130,7 @@ fn a_snapped_model_parked_on_a_tab_switch_is_still_no_pick() {
     switch_account(&mut s, "personal", &Prefs::default(), &r, 0);
     switch_account(&mut s, "work", &Prefs::default(), &r, 0);
     crate::launch::availability_snap(&r, &mut s, None, "sonnet");
-    assert_eq!(s.model, "sonnet1m");
+    assert_eq!(s.get(RowName::Model), "sonnet1m");
     assert!(
         build_prefs_data(&Prefs::default(), &s, 5, &r)["Profiles"]["work"]
             .get("Model")
@@ -144,14 +144,14 @@ fn save_round_trips_through_the_file_atomically() {
     let dir = std::env::temp_dir().join(format!("claude-auto-rs-prefs-{}", crate::log::new_run_id()));
     let path = dir.join("p.json").to_string_lossy().into_owned();
     let mut s = r.new_state();
-    s.effort = "max".into();
+    s.set(RowName::Effort, "max");
     save_prefs(&path, &s, 60_000, &r).1.unwrap();
     let bytes = std::fs::read(&path).unwrap();
     assert_ne!(bytes.get(..3), Some(&[0xEF, 0xBB, 0xBF][..]), "no BOM");
     let back = read_prefs(&path);
     let mut fresh = r.new_state();
     let m = merge_prefs(&mut fresh, &back, &r, 120_000);
-    assert_eq!(fresh.effort, "max");
+    assert_eq!(fresh.get(RowName::Effort), "max");
     assert_eq!(m.age_text, "1 min");
     assert!(std::fs::read_dir(&dir).unwrap().count() == 1, "no temp left behind");
     std::fs::remove_dir_all(&dir).unwrap();
@@ -240,9 +240,9 @@ fn merge_ignores_values_not_on_the_row_and_hidden_accounts() {
     let p = parse_prefs(r#"{"Version":2,"Account":"shared","Profiles":{"work":{"Model":"gpt","Effort":"HIGH"}}}"#);
     let mut s = r.new_state();
     let m = merge_prefs(&mut s, &p, &r, 0);
-    assert_eq!(s.account, "work", "a hidden account is not resurrected");
-    assert_eq!(s.model, "default");
-    assert_eq!(s.effort, "high");
+    assert_eq!(s.get(RowName::Account), "work", "a hidden account is not resurrected");
+    assert_eq!(s.get(RowName::Model), "default");
+    assert_eq!(s.get(RowName::Effort), "high");
     assert_eq!(m.restored, ["Effort"]);
 }
 
@@ -251,17 +251,17 @@ fn switch_parks_and_restores_per_tab() {
     let r = four();
     let p = parse_prefs(r#"{"Version":2,"Profiles":{"low":{"Model":"haiku","SavedAtMs":0}}}"#);
     let mut s = r.new_state();
-    s.effort = "max".into();
+    s.set(RowName::Effort, "max");
     switch_account(&mut s, "low", &p, &r, 3 * 3_600_000);
     assert_eq!(
-        (s.account.as_str(), s.model.as_str(), s.effort.as_str()),
+        (s.get(RowName::Account), s.get(RowName::Model), s.get(RowName::Effort)),
         ("low", "haiku", "default")
     );
     assert_eq!(s.restored_age, "3 h");
     switch_account(&mut s, "work", &p, &r, 0);
-    assert_eq!(s.effort, "max", "the stash wins on the way back");
+    assert_eq!(s.get(RowName::Effort), "max", "the stash wins on the way back");
     reset_tab(&mut s, &r);
-    assert_eq!(s.effort, "default");
+    assert_eq!(s.get(RowName::Effort), "default");
     assert!(!s.profiles.contains_key("work"));
 }
 

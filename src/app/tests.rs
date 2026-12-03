@@ -243,7 +243,7 @@ fn a_tab_switch_then_a_neutral_cwd_starts_in_the_arriving_tabs_remembered_projec
     };
     let source = crate::projects::set_launch_start_project(&mut state, Path::new(r"C:\Users\someone\Desktop"), &[]);
     // Then: the final tab's project, recorded as remembered.
-    assert_eq!(state.account, "personal");
+    assert_eq!(state.get(RowName::Account), "personal");
     assert_eq!((state.project.as_str(), source.as_str()), (pb.to_str().unwrap(), "remembered"));
     std::fs::remove_dir_all(&dir).unwrap_or_default();
 }

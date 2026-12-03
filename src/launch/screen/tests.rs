@@ -93,11 +93,11 @@ fn enter_alone_keeps_every_default_and_the_model_pin() {
     let s = drive("Enter").unwrap();
     assert_eq!(
         (
-            s.account.as_str(),
-            s.remote.as_str(),
-            s.action.as_str(),
-            s.model.as_str(),
-            s.mode.as_str()
+            s.get(RowName::Account),
+            s.get(RowName::Remote),
+            s.get(RowName::Action),
+            s.get(RowName::Model),
+            s.get(RowName::Mode)
         ),
         ("work", "on", "new", "opus1m", "normal")
     );
@@ -110,22 +110,22 @@ fn escape_cancels() {
 
 #[test]
 fn right_on_account_switches_tab_and_d_aliases_right() {
-    assert_eq!(drive("RightArrow,Enter").unwrap().account, "personal");
-    assert_eq!(drive("d,d,Enter").unwrap().account, "low");
-    assert_eq!(drive("LeftArrow,Enter").unwrap().account, "low", "wraps");
+    assert_eq!(drive("RightArrow,Enter").unwrap().get(RowName::Account), "personal");
+    assert_eq!(drive("d,d,Enter").unwrap().get(RowName::Account), "low");
+    assert_eq!(drive("LeftArrow,Enter").unwrap().get(RowName::Account), "low", "wraps");
 }
 
 #[test]
 fn down_then_right_steps_the_model() {
     let s = drive("DownArrow,DownArrow,RightArrow,Enter").unwrap();
-    assert_eq!(s.model, "fable", "from the Opus pin to the next stronger");
+    assert_eq!(s.get(RowName::Model), "fable", "from the Opus pin to the next stronger");
     assert_eq!(s.row, 2);
 }
 
 #[test]
 fn cyrillic_d_steps_on_any_layout() {
     let s = drive("DownArrow,\u{0432},Enter").unwrap();
-    assert_eq!(s.remote, "off");
+    assert_eq!(s.get(RowName::Remote), "off");
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn ctrl_r_resets_the_tab() {
     let p = Prefs::default();
     let mut hook = |_: &KeyPress, _: &mut dyn Term| false;
     let mut st = r.new_state();
-    st.effort = "max".into();
+    st.set(RowName::Effort, "max");
     st.restored = vec!["Effort".into()];
     let mut s = LaunchScreen::new(&mut r, st, &v, &p, 0, &mut hook);
     let ctrl_r = KeyPress {
@@ -146,7 +146,7 @@ fn ctrl_r_resets_the_tab() {
     };
     let mut t = PreviewTerm::new((100, 30), [ctrl_r, KeyPress::named(vk::ENTER)].into(), true);
     let out = run(&mut s, &mut t).unwrap().unwrap();
-    assert_eq!(out.effort, "default");
+    assert_eq!(out.get(RowName::Effort), "default");
     assert_eq!(out.restored, [] as [std::string::String; 0]);
 }
 
@@ -204,7 +204,7 @@ fn clicking_an_option_cell_selects_that_value_and_hover_bands_it() {
     });
     let mut t = crate::ui::script_term::ScriptTerm::new((100, 30), [mv, press, Event::Key(KeyPress::named(vk::ENTER))]);
     let out = run(&mut s, &mut t).unwrap().unwrap();
-    assert_eq!(out.effort, "max");
+    assert_eq!(out.get(RowName::Effort), "max");
     assert_eq!(out.row, 3);
     let frames = t.inner.frames.unwrap();
     assert!(
@@ -305,8 +305,8 @@ fn a_row_hidden_mid_run_never_takes_a_value_from_another_tabs_stash() {
     };
     let st = r.new_state();
     let out = edit(&mut r, st, &mut store, keys).0.unwrap();
-    assert_eq!(out.account, "work", "back on the first tab");
-    assert_eq!((out.effort.as_str(), out.advisor.as_str()), ("high", "default"));
+    assert_eq!(out.get(RowName::Account), "work", "back on the first tab");
+    assert_eq!((out.get(RowName::Effort), out.get(RowName::Advisor)), ("high", "default"));
     assert!(!out.is_restored(RowName::Effort) && !out.is_restored(RowName::Advisor));
     assert_eq!(
         super::super::launch_args(&r, &out, None, false, None, "", "").join(" "),
@@ -327,6 +327,6 @@ fn hidden_values_saved_in_maintenance_apply_on_return() {
     };
     let st = r.new_state();
     let out = edit(&mut r, st, &mut store, "u,Enter").0.unwrap();
-    assert_eq!(out.effort, "high", "the hidden effort launches with its pin");
-    assert_eq!(out.model, "opus1m", "an unpinned hidden row resolves its default");
+    assert_eq!(out.get(RowName::Effort), "high", "the hidden effort launches with its pin");
+    assert_eq!(out.get(RowName::Model), "opus1m", "an unpinned hidden row resolves its default");
 }

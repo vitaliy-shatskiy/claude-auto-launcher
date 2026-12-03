@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::config::{self, Config, PathCtx};
 use crate::launch::screen::LaunchView;
-use crate::launch::{LAUNCH_MODES, LaunchState, Roster, launch_args};
+use crate::launch::{LAUNCH_MODES, LaunchState, Roster, RowName, launch_args};
 use crate::launcher_api;
 use crate::log::{self, Logger};
 use crate::log_data;
@@ -295,9 +295,9 @@ fn launch(run: &Run) -> i32 {
             saved
         };
         crate::launch::apply_child_env(&o.state, &mut child);
-        choice.clone_from(&o.state.account);
+        o.state.get(RowName::Account).clone_into(&mut choice);
         if run.cfg.remote {
-            match o.state.remote.as_str() {
+            match o.state.get(RowName::Remote) {
                 "off" => remote_on = false,
                 "on+QR" => show_qr = true,
                 "stop server" => {
@@ -311,9 +311,9 @@ fn launch(run: &Run) -> i32 {
             run.logger.write(
                 "ui",
                 log_data! {
-                    "ms" => ms(run), "account" => choice, "action" => o.state.action,
-                    "remote" => run.cfg.remote.then(|| o.state.remote.clone()),
-                    "effort" => o.state.effort, "advisor" => o.state.advisor,
+                    "ms" => ms(run), "account" => choice, "action" => o.state.get(RowName::Action),
+                    "remote" => run.cfg.remote.then(|| o.state.get(RowName::Remote).to_owned()),
+                    "effort" => o.state.get(RowName::Effort), "advisor" => o.state.get(RowName::Advisor),
                     "resumeId" => o.resume_id, "fork" => o.fork, "restored" => o.restored, "saved" => saved,
                     "launchedFrom" => run.ctx.cwd.to_string_lossy(), "project" => o.state.project,
                     "projectSource" => o.project_source,
@@ -392,15 +392,10 @@ fn launch(run: &Run) -> i32 {
 
     let mut launch_argv: Vec<String> = match &ui {
         Some(o) => {
-            let available = o.view.limits.get(&o.state.account).and_then(|l| l.available_models.as_deref());
-            let resolved = |row: &str| {
-                o.view
-                    .labels_by_account
-                    .get(&o.state.account)
-                    .and_then(|l| l.get(row))
-                    .cloned()
-                    .unwrap_or_default()
-            };
+            let account = o.state.get(RowName::Account);
+            let available = o.view.limits.get(account).and_then(|l| l.available_models.as_deref());
+            let labels = o.view.labels_by_account.get(account);
+            let resolved = |row: &str| labels.and_then(|l| l.get(row)).cloned().unwrap_or_default();
             let (default_model, default_advisor) = (resolved(crate::env::MODEL_ID), resolved("Advisor"));
             launch_args(
                 &o.roster,
@@ -418,7 +413,7 @@ fn launch(run: &Run) -> i32 {
             let root = run.cfg.accounts.iter().find(|a| a.key == choice).map_or("", |a| a.root.as_str());
             let labels = crate::env::default_labels(&std::path::Path::new(root).join("settings.json"));
             let mut state = run.roster.new_state();
-            choice.clone_into(&mut state.account);
+            state.set(RowName::Account, &choice);
             let label = |k: &str| labels.get(k).map_or("", String::as_str);
             launch_args(
                 &run.roster,

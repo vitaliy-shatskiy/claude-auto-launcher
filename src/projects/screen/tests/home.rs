@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::input::vk;
-use crate::launch::LaunchState;
 use crate::launch::screen::{LaunchScreen, LaunchView};
+use crate::launch::{LaunchState, RowName};
 use crate::projects::detail::SessionLine;
 use crate::projects::project_key;
 use crate::ui::screen_loop::hover_walk::{assert_every_hint_is_alive, assert_first_click_never_acts, assert_no_stray_click_acts};
@@ -114,9 +114,9 @@ fn enter_on_the_list_starts_a_new_session_there_with_the_launch_rows() {
     let f = fx();
     let (out, _) = drive_home(&f, (160, 40), "RightArrow,Tab,s,Enter");
     let out = out.unwrap();
-    let pick = out.home_pick.unwrap();
+    let pick = out.home_pick.clone().unwrap();
     assert_eq!((pick.path.as_str(), pick.action.as_str()), (f.alpha.as_str(), "new"));
-    assert_eq!(out.account, "personal", "the launch rows' choice rides along");
+    assert_eq!(out.get(RowName::Account), "personal", "the launch rows' choice rides along");
     assert!(out.home_session.is_none());
 }
 

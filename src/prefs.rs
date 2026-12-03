@@ -153,10 +153,10 @@ fn profile<'a>(prefs: &'a Prefs, account: &str) -> Option<&'a Map<String, Value>
 
 /// This account's entry rebuilt, every other profile copied forward.
 pub fn build_prefs_data(prev: &Prefs, state: &LaunchState, now_ms: i64, roster: &Roster) -> Value {
-    let account = if state.account.is_empty() {
+    let account = if state.get(RowName::Account).is_empty() {
         "work".to_owned()
     } else {
-        state.account.clone()
+        state.get(RowName::Account).to_owned()
     };
     let empty = Map::new();
     let prev_entry = profile(prev, &account).unwrap_or(&empty);
@@ -270,11 +270,11 @@ pub fn merge_prefs(state: &mut LaunchState, prefs: &Prefs, roster: &Roster, now_
     if let Some(a) = prefs.account.as_deref()
         && let Some(canon) = roster.row(RowName::Account).and_then(|r| r.canonical(a))
     {
-        canon.clone_into(&mut state.account);
+        state.set(RowName::Account, canon);
         restored.push("Account".to_owned());
     }
     let mut age = String::new();
-    if let Some(entry) = profile(prefs, &state.account) {
+    if let Some(entry) = profile(prefs, state.get(RowName::Account)) {
         restored.extend(apply_entry(state, entry, roster));
         let rp = entry_str(entry, "Project").unwrap_or_default();
         if is_dir(&rp) {
@@ -301,8 +301,8 @@ pub fn switch_account(state: &mut LaunchState, to: &str, prefs: &Prefs, roster: 
         project_slug: state.project_slug.clone(),
     };
     stash.values.retain(|_, v| !v.is_empty());
-    state.profiles.insert(state.account.clone(), stash);
-    to.clone_into(&mut state.account);
+    state.profiles.insert(state.get(RowName::Account).to_owned(), stash);
+    state.set(RowName::Account, to);
     let fresh = roster.new_state();
     for f in PROFILE_FIELDS {
         state.set(f, fresh.get(f));
@@ -350,7 +350,7 @@ pub fn reset_tab(state: &mut LaunchState, roster: &Roster) {
     }
     state.restored.clear();
     state.restored_age.clear();
-    let acct = state.account.clone();
+    let acct = state.get(RowName::Account).to_owned();
     state.profiles.remove(&acct);
 }
 

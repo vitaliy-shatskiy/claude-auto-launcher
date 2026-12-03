@@ -181,9 +181,9 @@ impl Plugins {
     /// Plugin `plugin`'s view of a launch: the screen's choices and its own rows.
     pub fn choice(&self, plugin: usize, state: &LaunchState, resume_id: Option<&str>) -> Value {
         json!({
-            "account": state.account, "project": state.project, "action": state.action,
-            "model": state.model, "effort": state.effort, "advisor": state.advisor,
-            "permission": state.permission, "mode": state.mode, "resumeId": resume_id,
+            "account": state.get(RowName::Account), "project": state.project, "action": state.get(RowName::Action),
+            "model": state.get(RowName::Model), "effort": state.get(RowName::Effort), "advisor": state.get(RowName::Advisor),
+            "permission": state.get(RowName::Permission), "mode": state.get(RowName::Mode), "resumeId": resume_id,
             "rows": self.own_rows(plugin, state),
         })
     }

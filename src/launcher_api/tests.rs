@@ -127,7 +127,7 @@ fn a_row_the_screen_does_not_show_is_refused_and_keeps_its_pin() {
     assert!(err.starts_with("advisor"), "{err}");
     (req.advisor, req.permission, req.mode) = (None, None, None);
     let state = resolve_run(&req, &r, &Limits::new(), &Prefs::default()).unwrap();
-    assert_eq!(state.advisor, "default");
+    assert_eq!(state.get(RowName::Advisor), "default");
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn another_accounts_availability_does_not_hide_a_family_here() {
     let mut req = request();
     req.model = Some("fable".into());
     let state = resolve_run(&req, &roster(), &limits_without_fable("second"), &Prefs::default()).unwrap();
-    assert_eq!(state.model, "fable");
+    assert_eq!(state.get(RowName::Model), "fable");
 }
 
 #[test]
@@ -209,7 +209,7 @@ fn resume_needs_a_session_id_and_only_resume_takes_one() {
     let err = resolve(&req).unwrap_err();
     assert!(err.starts_with("resumeId"), "{err}");
     req.resume_id = Some("abc-123".into());
-    assert_eq!(resolve(&req).unwrap().action, "resume", "the row's own casing");
+    assert_eq!(resolve(&req).unwrap().get(RowName::Action), "resume", "the row's own casing");
     req.action = "new".into();
     assert!(resolve(&req).unwrap_err().starts_with("resumeId"), "an id on a new session");
     req.resume_id = None;
@@ -233,8 +233,8 @@ fn values_take_the_rows_own_casing_because_set_profile_and_launch_args_compare_e
     req.account = "MAIN".into();
     req.permission = Some("ACCEPTEDITS".into());
     let state = resolve(&req).unwrap();
-    assert_eq!(state.account, "main");
-    assert_eq!(state.permission, "acceptEdits");
+    assert_eq!(state.get(RowName::Account), "main");
+    assert_eq!(state.get(RowName::Permission), "acceptEdits");
 }
 
 #[test]
@@ -242,14 +242,18 @@ fn the_state_carries_the_request_and_the_remembered_remote() {
     let prefs = parse_prefs(r#"{"Version":2,"Account":"main","Profiles":{"main":{"Remote":"off","Model":"haiku"}}}"#);
     let req = request();
     let state = resolve_run(&req, &roster(), &Limits::new(), &prefs).unwrap();
-    assert_eq!(state.model, "opus1m", "the request wins over the remembered row");
-    assert_eq!(state.effort, "high");
-    assert_eq!(state.advisor, "off");
-    assert_eq!(state.permission, "auto");
-    assert_eq!(state.mode, "safe");
-    assert_eq!(state.action, "new");
+    assert_eq!(state.get(RowName::Model), "opus1m", "the request wins over the remembered row");
+    assert_eq!(state.get(RowName::Effort), "high");
+    assert_eq!(state.get(RowName::Advisor), "off");
+    assert_eq!(state.get(RowName::Permission), "auto");
+    assert_eq!(state.get(RowName::Mode), "safe");
+    assert_eq!(state.get(RowName::Action), "new");
     assert_eq!(state.project, req.project);
-    assert_eq!(state.remote, "off", "the remembered row, not the client's opinion of it");
+    assert_eq!(
+        state.get(RowName::Remote),
+        "off",
+        "the remembered row, not the client's opinion of it"
+    );
 }
 
 struct Options {
@@ -423,7 +427,7 @@ fn default_model_names_what_a_launch_without_a_pick_runs() {
 fn a_run_request_may_ask_for_the_default_model() {
     let mut req = request();
     req.model = Some("default".into());
-    assert_eq!(resolve(&req).map(|s| s.model), Ok("default".to_owned()));
+    assert_eq!(resolve(&req).map(|s| s.get(RowName::Model).to_owned()), Ok("default".to_owned()));
 }
 
 #[test]

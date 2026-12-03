@@ -33,10 +33,10 @@ fn golden_limits() -> Limits {
 
 fn real_state(r: &Roster) -> LaunchState {
     let mut s = snapped(r);
-    s.model = "opus1m".into();
-    s.effort = "xhigh".into();
-    s.advisor = "fable".into();
-    s.permission = "bypass".into();
+    s.set(RowName::Model, "opus1m");
+    s.set(RowName::Effort, "xhigh");
+    s.set(RowName::Advisor, "fable");
+    s.set(RowName::Permission, "bypass");
     s.restored = ["Model", "Effort", "Advisor", "Permission"].map(String::from).to_vec();
     s.restored_age = "2 min".into();
     s
@@ -540,7 +540,7 @@ fn the_focused_account_row_keeps_each_accounts_colour() {
     // Given: personal (magenta) picked, the cursor on the account row, then on the next row.
     let r = four();
     let mut s = snapped(&r);
-    s.account = "personal".into();
+    s.set(RowName::Account, "personal");
     let (none, version, labels) = (Limits::new(), VersionInfo::default(), DefaultLabels::new());
     let account_line = |row: usize| {
         let mut st = s.clone();

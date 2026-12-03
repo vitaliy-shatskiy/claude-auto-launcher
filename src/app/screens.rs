@@ -10,6 +10,7 @@ use crate::input::console::ConsoleInput;
 use crate::input::{KeyPress, is_hotkey};
 use crate::launch::LaunchState;
 use crate::launch::PROJECT_ACTION;
+use crate::launch::RowName;
 use crate::launch::launch_mode;
 use crate::launch::screen::{LaunchScreen, LaunchView};
 use crate::out;
@@ -162,7 +163,7 @@ pub(super) fn run_ui(
     // The wide launch page's projects panel, once the registry is in (plugin projects join on
     // the project page only: listing them starts their processes).
     let home_clock = now_ms;
-    let home_account = state.account.clone();
+    let home_account = state.get(RowName::Account).to_owned();
     let home_source = || {
         let mut p = prefetch.try_borrow_mut().ok()?;
         let reg = p.poll()?.as_ref().ok()?;
@@ -236,8 +237,8 @@ pub(super) fn run_ui(
             project_source = projects::set_launch_start_project(&mut state, &run.ctx.cwd, project_list);
             preselect.clone_from(&state.project);
         }
-        let via_project = state.action == PROJECT_ACTION;
-        let action_before = state.action.clone();
+        let via_project = state.get(RowName::Action) == PROJECT_ACTION;
+        let action_before = state.get(RowName::Action).to_owned();
         let home_session = state.home_session.take();
         let home_preview = state.home_preview.take();
         let picked = state.home_pick.is_some();
@@ -246,7 +247,7 @@ pub(super) fn run_ui(
             state.project.clone_from(&chosen.path);
             state.project_slug.clone_from(&chosen.slug);
             state.project_slugs.clone_from(&chosen.slugs);
-            state.action.clone_from(&chosen.action);
+            state.set(RowName::Action, &chosen.action);
             chosen_how = Some(chosen.how);
             if let Some((id, fork)) = home_session {
                 let holder = if fork { None } else { sessions::session_holder(&held_dirs, &id) };
@@ -266,10 +267,10 @@ pub(super) fn run_ui(
                 if run.preview {
                     break UiEnd::PreviewHeldBack;
                 }
-                state.action.clone_from(&action_before);
+                state.set(RowName::Action, &action_before);
                 continue;
             }
-        } else if opens_project_screen(run.cfg.project_screen, &state.action) {
+        } else if opens_project_screen(run.cfg.project_screen, state.get(RowName::Action)) {
             let Some(chosen) = projects::run_project_screen(
                 term.as_mut(),
                 project_list,
@@ -278,7 +279,7 @@ pub(super) fn run_ui(
                 &hiding,
                 run.preview,
                 projects::detail::Stores {
-                    root: sessions::sessions_root(&run.cfg, &state.account),
+                    root: sessions::sessions_root(&run.cfg, state.get(RowName::Account)),
                     live_dirs: held_dirs.clone(),
                 },
             )?
@@ -291,7 +292,7 @@ pub(super) fn run_ui(
             state.project.clone_from(&chosen.path);
             state.project_slug.clone_from(&chosen.slug);
             state.project_slugs.clone_from(&chosen.slugs);
-            state.action.clone_from(&chosen.action);
+            state.set(RowName::Action, &chosen.action);
             chosen_how = Some(chosen.how);
         } else {
             start_in_cwd(&mut state, &run.ctx.cwd, project_list);
@@ -300,14 +301,14 @@ pub(super) fn run_ui(
         // Back on the launch screen after a pick, the action row says what it said.
         let back_to = |state: &mut LaunchState| {
             if picked {
-                state.action.clone_from(&action_before);
+                state.set(RowName::Action, &action_before);
             } else if via_project {
-                PROJECT_ACTION.clone_into(&mut state.action);
+                state.set(RowName::Action, PROJECT_ACTION);
             }
         };
-        let mode = launch_mode(&state.action);
+        let mode = launch_mode(state.get(RowName::Action));
         let slugs = session_slugs(&state);
-        let sessions_root = sessions::sessions_root(&run.cfg, &state.account);
+        let sessions_root = sessions::sessions_root(&run.cfg, state.get(RowName::Account));
         if mode.is_some_and(|m| m.attaches_newest) {
             let holder = {
                 let _s = tm.scope(&["held check"]);
@@ -349,7 +350,7 @@ pub(super) fn run_ui(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let others = sessions::other_stores(&run.cfg, &state.account);
+        let others = sessions::other_stores(&run.cfg, state.get(RowName::Account));
         let req = sessions::PickerRequest {
             sessions_root,
             others: &others,
