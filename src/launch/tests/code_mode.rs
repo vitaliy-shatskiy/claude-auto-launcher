@@ -24,11 +24,6 @@ fn code_mode_default_neither_sets_nor_removes_the_variable() {
 }
 
 #[test]
-fn code_mode_value_parses_in_any_case() {
-    assert_eq!(code_mode_child("ON").vars, [(CODE_MODE_ENV.to_owned(), Some("1".to_owned()))]);
-}
-
-#[test]
 fn code_mode_unknown_value_sets_nothing() {
     assert_eq!(code_mode_child("sideways").vars, Vec::new());
 }

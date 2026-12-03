@@ -103,7 +103,7 @@ impl FromStr for CodeMode {
     type Err = UnknownCodeMode;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_ascii_lowercase().as_str() {
+        match s {
             "default" => Ok(Self::Default),
             "on" => Ok(Self::On),
             "off" => Ok(Self::Off),
@@ -112,8 +112,8 @@ impl FromStr for CodeMode {
     }
 }
 
-/// The code mode row's effect on the child. An unknown value acts as `default`: prefs already drop
-/// one, so only a hand-built state can carry it.
+/// The code mode row's effect on the child. Every path into the state (prefs, `hiddenValues`, the
+/// stepper) stores the row's own casing; anything else acts as `default`.
 fn apply_code_mode(state: &LaunchState, child: &mut ChildEnv) {
     let value = match state.get(RowName::CodeMode).parse() {
         Ok(CodeMode::On) => "1",
