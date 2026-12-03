@@ -94,6 +94,26 @@ fn a_start_without_the_screen_passes_the_settings_model() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+#[test]
+fn a_start_without_the_screen_gives_the_child_a_pinned_code_mode() -> std::io::Result<()> {
+    let d = scratch("no-screen-codemode");
+    std::fs::write(
+        d.join("bin").join("claude.cmd"),
+        "@echo CODEMODE [%CLAUDE_CODE_EXPERIMENTAL_CODE_MODE%]\r\n",
+    )?;
+    let config = d.join("home").join("pinned.json");
+    std::fs::write(&config, r#"{"rows":["account"],"hiddenValues":{"codemode":"on"}}"#)?;
+    let o = launcher(&d)
+        .env("CLAUDE_AUTO_CONFIG", &config)
+        .env_remove("CLAUDE_CODE_EXPERIMENTAL_CODE_MODE")
+        .stdin(std::process::Stdio::null())
+        .output()?;
+    let out = text(&o);
+    assert!(out.contains("CODEMODE [1]"), "{out}");
+    std::fs::remove_dir_all(&d)?;
+    Ok(())
+}
+
 fn timing_records(d: &Path) -> Vec<serde_json::Value> {
     let logs = d.join("home").join(".claude").join("launcher-logs");
     let Ok(entries) = std::fs::read_dir(&logs) else { return Vec::new() };

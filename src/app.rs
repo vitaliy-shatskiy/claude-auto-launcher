@@ -407,7 +407,7 @@ fn launch(run: &Run) -> i32 {
                 &default_advisor,
             )
         }
-        None if run.args.is_empty() => prompts::plain_start_args(run, &choice),
+        None if run.args.is_empty() => prompts::plain_start_args(run, &choice, &mut child),
         None => run.args.clone(),
     };
     launch_argv.extend(plugin_args);

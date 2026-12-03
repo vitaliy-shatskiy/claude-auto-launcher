@@ -5,16 +5,18 @@ use std::collections::BTreeMap;
 use crate::config;
 use crate::launch::{RowName, launch_args};
 use crate::out::{self, Fg};
+use crate::types::ChildEnv;
 
 use super::Run;
 
 /// The fallback prompts and the plain no-screen start: the account's settings default, as Enter
-/// on the screen would launch it.
-pub(super) fn plain_start_args(run: &Run, choice: &str) -> Vec<String> {
+/// on the screen would launch it; a `hiddenValues` pin that is an environment variable reaches `child`.
+pub(super) fn plain_start_args(run: &Run, choice: &str, child: &mut ChildEnv) -> Vec<String> {
     let root = run.cfg.accounts.iter().find(|a| a.key == choice).map_or("", |a| a.root.as_str());
     let labels = crate::env::default_labels(&std::path::Path::new(root).join("settings.json"));
     let mut state = run.roster.new_state();
     state.set(RowName::Account, choice);
+    crate::launch::apply_child_env(&state, child);
     let label = |k: &str| labels.get(k).map_or("", String::as_str);
     launch_args(
         &run.roster,
