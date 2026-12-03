@@ -419,7 +419,7 @@ mod tests {
             ..config(Some(&[RowName::Account]))
         };
         // Model (index 2): d wraps fable -> default. Mode (last): shown again.
-        let (rows, hidden) = edit_config(&cur, keys("s,s,d,s,s,s,s,Spacebar,Enter")).unwrap();
+        let (rows, hidden) = edit_config(&cur, keys("s,s,d,s,s,s,s,s,Spacebar,Enter")).unwrap();
         assert_eq!(rows, [RowName::Account, RowName::Mode]);
         assert!(hidden.is_empty(), "{hidden:?}");
     }
@@ -452,26 +452,25 @@ mod tests {
         let line = |n: &str| f.lines.iter().find(|l| l.contains(n)).cloned().unwrap();
         assert!(line("model").contains("hidden -> Fable 5.2"), "{}", line("model"));
         assert!(line("effort").contains("hidden -> claude default"), "{}", line("effort"));
-        assert!(line("mode ").contains("hidden -> normal"), "{}", line("mode "));
+        assert!(line(" mode ").contains("hidden -> normal"), "{}", line(" mode "));
     }
 
     fn keys(s: &str) -> Vec<KeyPress> {
         parse_preview_keys(s).unwrap().into()
     }
 
-    const FIRST_SIX: [RowName; 6] = [
-        RowName::Account,
-        RowName::Remote,
-        RowName::Model,
-        RowName::Effort,
-        RowName::Advisor,
-        RowName::Permission,
-    ];
+    fn all_but_mode() -> Vec<RowName> {
+        crate::launch::CONFIG_ROWS.into_iter().filter(|r| *r != RowName::Mode).collect()
+    }
 
     #[test]
     fn ctrl_x_hides_a_row_and_enter_saves_the_shown_ones() {
-        assert_eq!(edit(None, keys("s,s,s,s,s,s,Ctrl+X,Enter")).unwrap(), FIRST_SIX);
-        assert_eq!(edit(None, keys("s,s,s,s,s,s,Spacebar,Enter")).unwrap(), FIRST_SIX, "space too");
+        assert_eq!(edit(None, keys("s,s,s,s,s,s,s,Ctrl+X,Enter")).unwrap(), all_but_mode());
+        assert_eq!(
+            edit(None, keys("s,s,s,s,s,s,s,Spacebar,Enter")).unwrap(),
+            all_but_mode(),
+            "space too"
+        );
     }
 
     #[test]

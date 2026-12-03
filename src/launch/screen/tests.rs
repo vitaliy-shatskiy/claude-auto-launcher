@@ -248,7 +248,7 @@ fn names(r: &Roster) -> Vec<RowName> {
     r.rows.iter().map(|x| x.name).collect()
 }
 
-const ALL: [RowName; 7] = crate::launch::CONFIG_ROWS;
+const ALL: [RowName; 8] = crate::launch::CONFIG_ROWS;
 
 #[test]
 fn row_keys_change_no_rows_on_the_launch_screen() {

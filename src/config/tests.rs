@@ -255,7 +255,7 @@ fn rows_key_orders_and_hides() {
     );
     assert_eq!(
         cfg.warnings,
-        ["rows: unknown row name(s) 'bogus', 'wat' ignored (known: account, remote, model, effort, advisor, permission, mode)"]
+        ["rows: unknown row name(s) 'bogus', 'wat' ignored (known: account, remote, model, effort, advisor, permission, codemode, mode)"]
     );
     let kept = parse_config(r#"{"rows":["mode","account"]}"#, "x", &ctx());
     assert_eq!(

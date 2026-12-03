@@ -1,6 +1,8 @@
 use super::*;
 use crate::types::DefaultLabels;
 
+mod code_mode;
+
 pub(crate) fn four() -> Roster {
     let acct = |k: &str, t: &str, hidden: bool| Account {
         key: k.into(),
@@ -36,9 +38,9 @@ fn args(r: &Roster, f: impl FnOnce(&mut LaunchState)) -> String {
 }
 
 #[test]
-fn row_order_is_account_remote_model_effort_advisor_permission_mode() {
+fn row_order_is_account_remote_model_effort_advisor_permission_code_mode_mode() {
     let names: Vec<&str> = four().rows.iter().map(|r| r.name.as_str()).collect();
-    assert_eq!(names.join(","), "Account,Remote,Model,Effort,Advisor,Permission,Mode");
+    assert_eq!(names.join(","), "Account,Remote,Model,Effort,Advisor,Permission,CodeMode,Mode");
     assert_eq!(
         four().row(RowName::Account).map(|r| r.values.join(",")),
         Some("work,personal,low".into())
@@ -88,7 +90,10 @@ fn the_action_row_follows_account_and_remote_and_project_adds_no_argument() {
     let mut r = four();
     r.add_action_row();
     let names: Vec<&str> = r.rows.iter().map(|x| x.name.as_str()).collect();
-    assert_eq!(names.join(","), "Account,Remote,Action,Model,Effort,Advisor,Permission,Mode");
+    assert_eq!(
+        names.join(","),
+        "Account,Remote,Action,Model,Effort,Advisor,Permission,CodeMode,Mode"
+    );
     assert_eq!(
         r.row(RowName::Action).unwrap().values.join(" "),
         "new project continue resume worktree"

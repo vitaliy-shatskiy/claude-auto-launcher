@@ -95,6 +95,7 @@ fn a_described_row_reaches_the_screen_and_its_value_reaches_pre_launch() {
     assert_eq!(out, pre_launch::Outcome::Go(pre_launch::Extra::default()));
     assert_eq!(fake.calls("preLaunch"), [json!({"choice": plugins.choice(0, &state, None)})]);
     assert_eq!(fake.calls("preLaunch")[0]["choice"]["rows"], json!({"ticket": "ABC-1"}));
+    assert_eq!(fake.calls("preLaunch")[0]["choice"]["codemode"], json!("default"));
 }
 
 #[test]

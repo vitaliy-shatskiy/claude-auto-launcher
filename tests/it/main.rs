@@ -330,6 +330,45 @@ fn preview_on_demand_enter_launches_without_the_project_screen() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// The code mode row's preview with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=7` inherited, run on
+/// (`s,s,d`), off (`s,s,d,d`) and default (Enter at once); each run's output in that order.
+fn code_mode_previews(name: &str) -> std::io::Result<[String; 3]> {
+    let d = scratch(name);
+    fake_claude(&d);
+    let config = d.join("home").join("code-mode.json");
+    std::fs::write(&config, r#"{"projectScreen":"onDemand","rows":["codemode"]}"#)?;
+    let run = |keys: &str| -> std::io::Result<String> {
+        let out = launcher(&d)
+            .env("CLAUDE_AUTO_CONFIG", &config)
+            .env("CLAUDE_AUTO_PREVIEW", "1")
+            .env("CLAUDE_AUTO_PREVIEW_KEYS", keys)
+            .env("CLAUDE_CODE_EXPERIMENTAL_CODE_MODE", "7")
+            .output()?;
+        Ok(text(&out))
+    };
+    let outs = [run("s,s,d,Enter")?, run("s,s,d,d,Enter")?, run("Enter")?];
+    std::fs::remove_dir_all(&d)?;
+    Ok(outs)
+}
+
+#[test]
+fn preview_code_mode_row_sets_the_child_variable_and_default_keeps_the_inherited_value() -> std::io::Result<()> {
+    let [on, off, default] = code_mode_previews("codemode-env")?;
+    assert!(on.contains("code mode env      : 1\n"), "on: {on}");
+    assert!(off.contains("code mode env      : 0\n"), "off: {off}");
+    assert!(default.contains("code mode env      : 7\n"), "default: {default}");
+    Ok(())
+}
+
+#[test]
+fn preview_code_mode_row_adds_no_launch_argument() -> std::io::Result<()> {
+    let outs = code_mode_previews("codemode-args")?;
+    let args: Vec<Option<&str>> = outs.iter().map(|o| o.lines().find(|l| l.starts_with("launch args"))).collect();
+    assert!(args[0].is_some(), "the preview prints its launch args: {outs:?}");
+    assert!(args.iter().all(|a| *a == args[0]), "on, off and default launch alike: {args:?}");
+    Ok(())
+}
+
 /// Two accounts with separate stores (`sharing` off): `beta` holds one session recorded in the
 /// launcher's working directory, `alpha` (the default) none.
 fn two_accounts(name: &str) -> PathBuf {

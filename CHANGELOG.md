@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+### Added
+
+- Launch screen: a `code mode` row (`default`, `on`, `off`), remembered per account, sets
+  `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` for the session it starts. A config with its own `rows` list
+  shows it once `codemode` is added there.
+
 ## [1.0.2] — 2026-11-25
 
 ### Changed

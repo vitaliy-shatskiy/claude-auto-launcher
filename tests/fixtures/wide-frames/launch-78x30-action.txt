@@ -6,12 +6,12 @@
 │   effort       ● [default]  +6                                            │
 │   advisor      ● [default] ○ fable ○ opus ○ off                           │
 │   permission   ● [default] ○ plan ○ auto ○ acceptEdits ○ bypass           │
+│   code mode    ● [default] ○ on ○ off                                     │
 │   mode         ● [normal] ○ safe                                          │
 ╰───────────────────────────────────────────────────────────────────────────╯
 ╭─ limits · work ───────────────────────────────────────────────────────────╮
 │  no data yet                                                              │
 │  fills in after the first session                                         │
-│                                                                           │
 │                                                                           │
 │                                                                           │
 │                                                                           │

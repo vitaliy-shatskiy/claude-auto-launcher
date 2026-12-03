@@ -8,7 +8,7 @@
     "rs-max-lines:src/env/secrets.rs": 604,
     "rs-max-lines:src/launch/frame/tests.rs": 575,
     "rs-max-lines:src/launch/screen.rs": 522,
-    "rs-max-lines:src/maintenance/rows.rs": 640,
+    "rs-max-lines:src/maintenance/rows.rs": 639,
     "rs-max-lines:src/projects/view/tests.rs": 665,
     "rs-max-lines:src/sessions/frame.rs": 513,
     "rs-max-lines:src/sessions/frame/tests.rs": 583,

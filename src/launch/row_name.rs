@@ -13,6 +13,8 @@ pub enum RowName {
     Effort,
     Advisor,
     Permission,
+    /// Claude Code's experimental Code Mode: an env var for the child, never an argument.
+    CodeMode,
     Mode,
     /// A plugin's row: the index over every plugin row in config order (`plugins::Plugins`).
     Plugin(u16),
@@ -28,6 +30,7 @@ impl RowName {
             Self::Effort => "Effort",
             Self::Advisor => "Advisor",
             Self::Permission => "Permission",
+            Self::CodeMode => "CodeMode",
             Self::Mode => "Mode",
             Self::Plugin(_) => "Plugin",
         }

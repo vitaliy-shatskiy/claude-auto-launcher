@@ -41,6 +41,45 @@ fn work_save(path: &str) -> std::io::Result<()> {
     save_prefs(path, &s, 60_000, &r).1
 }
 
+fn code_mode_after_load(entry: &str) -> String {
+    let r = four();
+    let prefs = parse_prefs(&format!(r#"{{"Version":2,"Account":"work","Profiles":{{"work":{entry}}}}}"#));
+    let mut s = r.new_state();
+    merge_prefs(&mut s, &prefs, &r, 0);
+    s.get(RowName::CodeMode).to_owned()
+}
+
+#[test]
+fn code_mode_round_trips_per_account() {
+    let r = four();
+    let mut s = r.new_state();
+    s.set(RowName::CodeMode, "on");
+    let saved = build_prefs_data(&Prefs::default(), &s, 5, &r);
+    assert_eq!(saved["Profiles"]["work"]["CodeMode"], "on");
+    let mut back = r.new_state();
+    merge_prefs(&mut back, &parse_prefs(&saved.to_string()), &r, 5);
+    assert_eq!(back.get(RowName::CodeMode), "on");
+}
+
+#[test]
+fn code_mode_missing_from_an_old_file_loads_as_default() {
+    assert_eq!(code_mode_after_load(r#"{"Model":"fable"}"#), "default");
+}
+
+#[test]
+fn code_mode_unknown_stored_value_falls_back_to_default() {
+    assert_eq!(code_mode_after_load(r#"{"CodeMode":"sideways"}"#), "default");
+}
+
+#[test]
+fn ctrl_r_reset_returns_code_mode_to_default() {
+    let r = four();
+    let mut s = r.new_state();
+    s.set(RowName::CodeMode, "on");
+    reset_tab(&mut s, &r);
+    assert_eq!(s.get(RowName::CodeMode), "default");
+}
+
 #[test]
 fn v1_file_migrates_to_its_own_account() {
     let p = parse_prefs(r#"{"Account":"personal","Model":"fable","Effort":"max","SavedAtMs":1000}"#);

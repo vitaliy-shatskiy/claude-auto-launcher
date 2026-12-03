@@ -49,7 +49,7 @@ impl RunRequest {
             RowName::Advisor => self.advisor.as_deref(),
             RowName::Permission => self.permission.as_deref(),
             RowName::Mode => self.mode.as_deref(),
-            RowName::Account | RowName::Remote | RowName::Action | RowName::Plugin(_) => None,
+            RowName::Account | RowName::Remote | RowName::Action | RowName::CodeMode | RowName::Plugin(_) => None,
         }
     }
 }
@@ -77,12 +77,15 @@ fn available<'a>(limits: &'a Limits, account: &str) -> Option<&'a [String]> {
 }
 
 /// The rows a client sets, in screen order. The account is chosen on its own, the remote row is
-/// the PC's switch, and the action row (when `projectScreen` shows one) is the `actions` list.
+/// the PC's switch, the action row (when `projectScreen` shows one) is the `actions` list, and
+/// code mode stays as remembered, so a client built before that row keeps launching.
 fn client_rows(roster: &Roster) -> impl Iterator<Item = &RowDef> {
-    roster
-        .rows
-        .iter()
-        .filter(|r| !matches!(r.name, RowName::Account | RowName::Remote | RowName::Action | RowName::Plugin(_)))
+    roster.rows.iter().filter(|r| {
+        !matches!(
+            r.name,
+            RowName::Account | RowName::Remote | RowName::Action | RowName::CodeMode | RowName::Plugin(_)
+        )
+    })
 }
 
 /// The plugin rows with their `<plugin>.<row>` keys and defaults.
@@ -132,8 +135,8 @@ fn account_state(prefs_file: &Prefs, account: &str, roster: &Roster) -> LaunchSt
 }
 
 /// Checks the request against what the screen would have allowed on this account and builds the
-/// state the launch reads. Every row the screen shows must be given, no other; the rows it does not
-/// show (`remote`, a row `rows` set aside) stay as remembered or pinned.
+/// state the launch reads. Every row the screen shows except code mode must be given, no other; code
+/// mode and the rows it does not show (`remote`, a row `rows` set aside) stay as remembered or pinned.
 pub fn resolve_run(req: &RunRequest, roster: &Roster, limits: &Limits, prefs_file: &Prefs) -> Result<LaunchState, String> {
     let account = roster
         .row(RowName::Account)

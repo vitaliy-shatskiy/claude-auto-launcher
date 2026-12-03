@@ -13,7 +13,9 @@ use crate::config::Account;
 use crate::projects::StartContext;
 use crate::theme;
 
-pub use args::{LAUNCH_MODES, LaunchMode, PROJECT_SCREEN_OWN_KEYS, apply_child_env, launch_args, launch_mode, launch_mode_table_errors};
+pub use args::{
+    CODE_MODE_ENV, LAUNCH_MODES, LaunchMode, PROJECT_SCREEN_OWN_KEYS, apply_child_env, launch_args, launch_mode, launch_mode_table_errors,
+};
 pub use options::{
     OptionText, availability_snap, default_model_key, default_model_unavailable, hidden_families, honest_default_label,
     is_hidden_row_value, step_launch_value, step_option, visible_row_values,
@@ -24,13 +26,14 @@ pub use row_name::RowName;
 pub const PROJECT_ACTION: &str = "project";
 
 /// The rows config `rows` may name, in the order the launch screen draws them by default.
-pub const CONFIG_ROWS: [RowName; 7] = [
+pub const CONFIG_ROWS: [RowName; 8] = [
     RowName::Account,
     RowName::Remote,
     RowName::Model,
     RowName::Effort,
     RowName::Advisor,
     RowName::Permission,
+    RowName::CodeMode,
     RowName::Mode,
 ];
 
@@ -38,11 +41,12 @@ pub const CONFIG_ROWS: [RowName; 7] = [
 pub const MODEL_FAMILY_KEYS: [(&str, &str); 4] = [("haiku", "haiku"), ("sonnet", "sonnet1m"), ("opus", "opus1m"), ("fable", "fable")];
 
 /// The habit rows remembered per account.
-pub const PROFILE_FIELDS: [RowName; 5] = [
+pub const PROFILE_FIELDS: [RowName; 6] = [
     RowName::Model,
     RowName::Effort,
     RowName::Advisor,
     RowName::Permission,
+    RowName::CodeMode,
     RowName::Remote,
 ];
 
@@ -118,6 +122,7 @@ fn base_rows() -> Vec<RowDef> {
             "permission",
             &["default", "plan", "auto", "acceptEdits", "bypass"],
         ),
+        RowDef::plain(RowName::CodeMode, "code mode", &["default", "on", "off"]),
         RowDef::plain(RowName::Mode, "mode", &["normal", "safe"]),
     ]
 }

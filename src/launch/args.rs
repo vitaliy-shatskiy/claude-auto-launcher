@@ -3,6 +3,7 @@
 use super::options::{default_model_key, default_model_unavailable};
 use super::{LaunchState, Roster, RowName, UNAVAILABLE_DEFAULT_ADVISOR};
 use crate::types::ChildEnv;
+use std::str::FromStr;
 
 /// One launch mode: the project screen's action field values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,11 +83,52 @@ pub fn launch_mode_table_errors(modes: &[LaunchMode], reserved: &[char]) -> Vec<
     errors
 }
 
-/// The rows that reach the child as environment, never as arguments: advisor `off`.
+/// The variable the code mode row drives.
+pub const CODE_MODE_ENV: &str = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE";
+
+/// The code mode row's value, parsed where it reaches the child's environment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CodeMode {
+    /// The variable is left alone, so an inherited value passes through.
+    Default,
+    On,
+    Off,
+}
+
+/// A code mode value none of the row's.
+#[derive(Debug)]
+struct UnknownCodeMode;
+
+impl FromStr for CodeMode {
+    type Err = UnknownCodeMode;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_ascii_lowercase().as_str() {
+            "default" => Ok(Self::Default),
+            "on" => Ok(Self::On),
+            "off" => Ok(Self::Off),
+            _ => Err(UnknownCodeMode),
+        }
+    }
+}
+
+/// The code mode row's effect on the child. An unknown value acts as `default`: prefs already drop
+/// one, so only a hand-built state can carry it.
+fn apply_code_mode(state: &LaunchState, child: &mut ChildEnv) {
+    let value = match state.get(RowName::CodeMode).parse() {
+        Ok(CodeMode::On) => "1",
+        Ok(CodeMode::Off) => "0",
+        Ok(CodeMode::Default) | Err(UnknownCodeMode) => return,
+    };
+    child.set(CODE_MODE_ENV, value);
+}
+
+/// The rows that reach the child as environment, never as arguments: advisor `off` and code mode.
 pub fn apply_child_env(state: &LaunchState, child: &mut ChildEnv) {
     if state.get(RowName::Advisor).eq_ignore_ascii_case("off") {
         child.set("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1");
     }
+    apply_code_mode(state, child);
 }
 
 /// A default state yields only `--model`: the model row has no `default`, so `settings_model`

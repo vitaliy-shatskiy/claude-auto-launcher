@@ -183,7 +183,8 @@ impl Plugins {
         json!({
             "account": state.get(RowName::Account), "project": state.project, "action": state.get(RowName::Action),
             "model": state.get(RowName::Model), "effort": state.get(RowName::Effort), "advisor": state.get(RowName::Advisor),
-            "permission": state.get(RowName::Permission), "mode": state.get(RowName::Mode), "resumeId": resume_id,
+            "permission": state.get(RowName::Permission), "codemode": state.get(RowName::CodeMode),
+            "mode": state.get(RowName::Mode), "resumeId": resume_id,
             "rows": self.own_rows(plugin, state),
         })
     }

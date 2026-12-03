@@ -14,7 +14,7 @@ pub(super) static COMPACT_PREFIX: LazyLock<Regex> = LazyLock::new(|| theme::re("
 pub(super) static BRACKET: LazyLock<Regex> = LazyLock::new(|| theme::re(r"\[([^\[\]]+)\]"));
 pub(super) static PERCENT: LazyLock<Regex> = LazyLock::new(|| theme::re(r"(\d+)%"));
 pub(super) static ROW_WORDS: LazyLock<Regex> =
-    LazyLock::new(|| theme::re(r"\b(account|action|model|effort|advisor|permission|remote|mode)\b"));
+    LazyLock::new(|| theme::re(r"\b(account|action|model|effort|advisor|permission|remote|code mode|mode)\b"));
 pub(super) static AGE: LazyLock<Regex> = LazyLock::new(|| theme::re(r"(\d+ (?:min|h|d) ago|just now)"));
 
 /// The selected cell's bracket `[...]` with at most one nested pair, starting at `open`
