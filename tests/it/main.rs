@@ -351,9 +351,17 @@ fn preview_on_demand_enter_launches_without_the_project_screen() {
 }
 
 /// The code mode row's preview with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=7` inherited, run on
-/// (`s,s,d`), off (`s,s,d,d`) and default (Enter at once); each run's output in that order.
-fn code_mode_previews(name: &str) -> std::io::Result<[String; 3]> {
-    let d = scratch(name);
+/// (`s,s,d`), off (`s,s,d,d`) and default (Enter at once); each run's output in that order. Run
+/// once for every test that reads them.
+fn code_mode_previews() -> std::io::Result<&'static [String; 3]> {
+    static OUTS: std::sync::OnceLock<std::io::Result<[String; 3]>> = std::sync::OnceLock::new();
+    OUTS.get_or_init(code_mode_runs)
+        .as_ref()
+        .map_err(|e| std::io::Error::new(e.kind(), e))
+}
+
+fn code_mode_runs() -> std::io::Result<[String; 3]> {
+    let d = scratch("codemode");
     fake_claude(&d);
     let config = d.join("home").join("code-mode.json");
     std::fs::write(&config, r#"{"projectScreen":"onDemand","rows":["codemode"]}"#)?;
@@ -373,7 +381,7 @@ fn code_mode_previews(name: &str) -> std::io::Result<[String; 3]> {
 
 #[test]
 fn preview_code_mode_row_sets_the_child_variable_and_default_keeps_the_inherited_value() -> std::io::Result<()> {
-    let [on, off, default] = code_mode_previews("codemode-env")?;
+    let [on, off, default] = code_mode_previews()?;
     assert!(on.contains("code mode env      : 1\n"), "on: {on}");
     assert!(off.contains("code mode env      : 0\n"), "off: {off}");
     assert!(default.contains("code mode env      : 7\n"), "default: {default}");
@@ -382,7 +390,7 @@ fn preview_code_mode_row_sets_the_child_variable_and_default_keeps_the_inherited
 
 #[test]
 fn preview_code_mode_row_adds_no_launch_argument() -> std::io::Result<()> {
-    let outs = code_mode_previews("codemode-args")?;
+    let outs = code_mode_previews()?;
     let args: Vec<Option<&str>> = outs.iter().map(|o| o.lines().find(|l| l.starts_with("launch args"))).collect();
     assert!(args[0].is_some(), "the preview prints its launch args: {outs:?}");
     assert!(args.iter().all(|a| *a == args[0]), "on, off and default launch alike: {args:?}");
