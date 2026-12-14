@@ -10,6 +10,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` for the session it starts. A config with its own `rows` list
   shows it once `codemode` is added there.
 
+### Fixed
+
+- Sharing: an account's `settings.json` that differs only in the effort of a model (`modelSettings`,
+  where Claude Code now keeps it) is no longer relinked, so each account keeps its own `/model` effort.
+
 ## [1.0.2] — 2026-11-25
 
 ### Changed

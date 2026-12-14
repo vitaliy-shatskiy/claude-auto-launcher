@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use regex::Regex;
-use serde_json::Value;
 
-use super::{Note, sorted_json, win_fs};
+use super::{Note, win_fs};
 use crate::out::Fg;
+
+mod volatile;
+use volatile::volatile_only_difference;
 
 /// What the sharing layer keeps in step: hardlinked files, file symlinks, junctioned directories.
 #[derive(Debug, Clone, Copy)]
@@ -40,9 +42,6 @@ pub(crate) const SHARED: SharedSet<'static> = SharedSet {
         "shell-snapshots",
     ],
 };
-
-/// Keys an account may hold on its own: a copy differing ONLY in these stays a separate file.
-const VOLATILE: &[(&str, &[&str])] = &[("settings.json", &["model", "effortLevel", "advisorModel"])];
 
 /// icacls with its arguments: (exit code, stdout).
 pub(crate) type Icacls<'a> = dyn FnMut(&[String]) -> std::io::Result<(i32, String)> + 'a;
@@ -122,31 +121,6 @@ fn local_stamp() -> String {
             )
         },
     )
-}
-
-fn read_json(p: &Path) -> Option<Value> {
-    let text = std::fs::read_to_string(p).ok()?;
-    serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
-}
-
-/// The two copies differ in at least one volatile key and in
-/// nothing else. Unparseable content, or any other difference, is not volatile-only.
-pub(crate) fn volatile_only_difference(name: &str, a: &Path, b: &Path) -> bool {
-    let Some((_, keys)) = VOLATILE.iter().find(|(n, _)| *n == name) else {
-        return false;
-    };
-    if !Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
-        return false;
-    }
-    let (Some(Value::Object(mut a)), Some(Value::Object(mut b))) = (read_json(a), read_json(b)) else {
-        return false;
-    };
-    let mut differs = false;
-    for k in *keys {
-        let (va, vb) = (a.remove(*k).unwrap_or(Value::Null), b.remove(*k).unwrap_or(Value::Null));
-        differs |= sorted_json(&va) != sorted_json(&vb);
-    }
-    differs && sorted_json(&Value::Object(a)) == sorted_json(&Value::Object(b))
 }
 
 /// Moves an existing `.pre-relink` aside under its own write time and keeps the newest three.
