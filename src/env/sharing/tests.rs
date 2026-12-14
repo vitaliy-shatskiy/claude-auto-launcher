@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use super::*;
 
-struct Tree(PathBuf);
+pub(super) struct Tree(PathBuf);
 impl Tree {
-    fn new(tag: &str) -> Self {
+    pub(super) fn new(tag: &str) -> Self {
         let p = std::env::temp_dir().join(format!("claude-auto-rs-share-{tag}-{}", crate::log::new_run_id()));
         std::fs::create_dir_all(&p).unwrap();
         Self(p)
     }
-    fn dir(&self, rel: &str) -> PathBuf {
+    pub(super) fn dir(&self, rel: &str) -> PathBuf {
         let p = self.0.join(rel);
         std::fs::create_dir_all(&p).unwrap();
         p

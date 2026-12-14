@@ -28,8 +28,9 @@ fn take_volatile(o: &mut serde_json::Map<String, Value>, key: &str) -> Value {
     if let Some(Value::Object(entries)) = o.get_mut(block) {
         entries.retain(|name, entry| {
             let Value::Object(e) = entry else { return true };
-            let Some(v) = e.remove(leaf) else { return true };
-            held.insert(name.clone(), v);
+            if let Some(v) = e.remove(leaf) {
+                held.insert(name.clone(), v);
+            }
             !e.is_empty()
         });
         if entries.is_empty() {
