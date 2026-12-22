@@ -58,7 +58,7 @@ Ask these, in one round, with the defaults named:
    only after the user has read the README's sharing warning and confirmed. It needs Developer Mode
    on (or one elevated run) and every root on the same drive as `~/.claude`.
 3. **Launch rows.** Which rows show, in what order (`rows`: `account`, `model`, `effort`,
-   `advisor`, `permission`, `mode`); for a hidden row, the value it launches with (`hiddenValues`,
+   `permission`, `mode`); for a hidden row, the value it launches with (`hiddenValues`,
    values in the README's row table); which model families show and in what order (`modelOrder`).
 4. **Project screen.** `projectScreen`: `always` (default) or `onDemand` (Enter launches in the
    current folder). `hideHeadlessProjects` (default true). `mouse` (default true).
@@ -86,7 +86,7 @@ backslash breaks the whole file. Example:
   ],
   "sharing": false,
   "rows": ["account", "model", "effort", "permission"],
-  "hiddenValues": { "advisor": "off" }
+  "hiddenValues": { "mode": "normal" }
 }
 ```
 

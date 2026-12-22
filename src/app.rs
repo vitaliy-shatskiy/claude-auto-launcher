@@ -276,6 +276,8 @@ fn launch(run: &Run) -> i32 {
     }
 
     let mut child = ChildEnv::default();
+    // The advisor is deprecated (off for subscriptions from 05.01.2027); every saved profile had it off.
+    child.set("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1");
     if let Some(o) = &ui {
         // A screenless launch's choices last for that launch: saved, they would quietly become the
         // next screen launch's remembered rows.
@@ -313,7 +315,7 @@ fn launch(run: &Run) -> i32 {
                 log_data! {
                     "ms" => ms(run), "account" => choice, "action" => o.state.get(RowName::Action),
                     "remote" => run.cfg.remote.then(|| o.state.get(RowName::Remote).to_owned()),
-                    "effort" => o.state.get(RowName::Effort), "advisor" => o.state.get(RowName::Advisor),
+                    "effort" => o.state.get(RowName::Effort),
                     "resumeId" => o.resume_id, "fork" => o.fork, "restored" => o.restored, "saved" => saved,
                     "launchedFrom" => run.ctx.cwd.to_string_lossy(), "project" => o.state.project,
                     "projectSource" => o.project_source,
@@ -395,17 +397,8 @@ fn launch(run: &Run) -> i32 {
             let account = o.state.get(RowName::Account);
             let available = o.view.limits.get(account).and_then(|l| l.available_models.as_deref());
             let labels = o.view.labels_by_account.get(account);
-            let resolved = |row: &str| labels.and_then(|l| l.get(row)).cloned().unwrap_or_default();
-            let (default_model, default_advisor) = (resolved(crate::env::MODEL_ID), resolved("Advisor"));
-            launch_args(
-                &o.roster,
-                &o.state,
-                o.resume_id.as_deref(),
-                o.fork,
-                available,
-                &default_model,
-                &default_advisor,
-            )
+            let default_model = labels.and_then(|l| l.get(crate::env::MODEL_ID)).cloned().unwrap_or_default();
+            launch_args(&o.roster, &o.state, o.resume_id.as_deref(), o.fork, available, &default_model)
         }
         None if run.args.is_empty() => prompts::plain_start_args(run, &choice, &mut child),
         None => run.args.clone(),

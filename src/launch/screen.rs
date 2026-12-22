@@ -38,7 +38,6 @@ pub struct LaunchView {
     pub limits: Limits,
     pub version: VersionInfo,
     pub default_model_label: String,
-    pub default_advisor_label: String,
     /// Account -> its resolved defaults.
     pub labels_by_account: BTreeMap<String, DefaultLabels>,
     pub style: Style,
@@ -108,7 +107,6 @@ impl LaunchView {
         self.version.clone_from(&found.version);
         if let Some(d) = &found.defaults {
             self.default_model_label.clone_from(&d.model);
-            self.default_advisor_label.clone_from(&d.advisor);
             self.labels_by_account.clone_from(&d.by_account);
         }
     }
@@ -472,7 +470,6 @@ impl LaunchScreen<'_> {
             running: &self.view.running,
             mcp: &self.view.mcp,
             default_model_label: &self.view.default_model_label,
-            default_advisor_label: &self.view.default_advisor_label,
             default_labels: self.labels(),
             style: self.view.style,
         };

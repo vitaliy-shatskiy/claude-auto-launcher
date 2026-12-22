@@ -66,7 +66,6 @@ fn run_json(project: &Path, extra: &[(&str, serde_json::Value)]) -> String {
         "action": "new",
         "model": "haiku",
         "effort": "high",
-        "advisor": "off",
         "permission": "auto",
         "mode": "safe",
     });
@@ -231,7 +230,6 @@ fn launcher_run_in_preview_goes_the_same_way_and_launches_and_writes_nothing() {
         out.contains("--model haiku --effort high --permission-mode auto --safe-mode -w"),
         "{out}"
     );
-    assert!(out.contains("disabled (CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1)"), "{out}");
     assert!(!d.join("claude-started").exists());
     assert_eq!(tree(&d), before, "preview writes nothing");
     std::fs::remove_dir_all(&d).unwrap();

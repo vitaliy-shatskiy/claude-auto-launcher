@@ -34,13 +34,13 @@ pub(crate) fn snapped(r: &Roster) -> LaunchState {
 fn args(r: &Roster, f: impl FnOnce(&mut LaunchState)) -> String {
     let mut s = r.new_state();
     f(&mut s);
-    launch_args(r, &s, None, false, None, "", "").join(" ")
+    launch_args(r, &s, None, false, None, "").join(" ")
 }
 
 #[test]
-fn row_order_is_account_remote_model_effort_advisor_permission_code_mode_mode() {
+fn row_order_is_account_remote_model_effort_permission_code_mode_mode() {
     let names: Vec<&str> = four().rows.iter().map(|r| r.name.as_str()).collect();
-    assert_eq!(names.join(","), "Account,Remote,Model,Effort,Advisor,Permission,CodeMode,Mode");
+    assert_eq!(names.join(","), "Account,Remote,Model,Effort,Permission,CodeMode,Mode");
     assert_eq!(
         four().row(RowName::Account).map(|r| r.values.join(",")),
         Some("work,personal,low".into())
@@ -76,7 +76,7 @@ fn hidden_mode_row_launches_normal() {
         "a hidden row keeps its default, never a remembered pick"
     );
     assert_eq!(
-        launch_args(&r, &s, None, false, None, "", "").join(" "),
+        launch_args(&r, &s, None, false, None, "").join(" "),
         "--model opus[1m] --effort max"
     );
     let mut reordered = four();
@@ -90,10 +90,7 @@ fn the_action_row_follows_account_and_remote_and_project_adds_no_argument() {
     let mut r = four();
     r.add_action_row();
     let names: Vec<&str> = r.rows.iter().map(|x| x.name.as_str()).collect();
-    assert_eq!(
-        names.join(","),
-        "Account,Remote,Action,Model,Effort,Advisor,Permission,CodeMode,Mode"
-    );
+    assert_eq!(names.join(","), "Account,Remote,Action,Model,Effort,Permission,CodeMode,Mode");
     assert_eq!(
         r.row(RowName::Action).unwrap().values.join(" "),
         "new project continue resume worktree"
@@ -102,7 +99,7 @@ fn the_action_row_follows_account_and_remote_and_project_adds_no_argument() {
     assert_eq!(r.new_state().get(RowName::Action), "new", "Enter at once launches new");
     let mut s = r.new_state();
     s.set(RowName::Action, PROJECT_ACTION);
-    assert_eq!(launch_args(&r, &s, None, false, None, "", "").join(" "), "--model opus[1m]");
+    assert_eq!(launch_args(&r, &s, None, false, None, "").join(" "), "--model opus[1m]");
     let mut only = four();
     only.apply_rows(&[RowName::Model, RowName::Account]);
     only.add_action_row();
@@ -119,7 +116,7 @@ fn a_default_state_without_a_settings_model_passes_the_opus_pin() {
 fn a_default_state_passes_the_settings_family() {
     let r = four();
     let s = r.new_state();
-    assert_eq!(launch_args(&r, &s, None, false, None, "sonnet", "").join(" "), "--model sonnet[1m]");
+    assert_eq!(launch_args(&r, &s, None, false, None, "sonnet").join(" "), "--model sonnet[1m]");
 }
 
 #[test]
@@ -158,7 +155,7 @@ fn a_settings_model_that_is_no_family_alias_selects_no_cell_and_passes_verbatim(
         let mut s = r.new_state();
         availability_snap(&r, &mut s, None, raw);
         assert_eq!(s.get(RowName::Model), "default", "{raw}: no row cell is selected");
-        assert_eq!(launch_args(&r, &s, None, false, None, raw, "").join(" "), format!("--model {raw}"));
+        assert_eq!(launch_args(&r, &s, None, false, None, raw).join(" "), format!("--model {raw}"));
     }
 }
 
@@ -204,11 +201,6 @@ fn each_row_maps_to_its_flag() {
         args(&r, |s| s.set(RowName::Permission, "bypass")),
         "--model opus[1m] --permission-mode bypassPermissions"
     );
-    assert_eq!(
-        args(&r, |s| s.set(RowName::Advisor, "off")),
-        "--model opus[1m]",
-        "off is an environment variable"
-    );
     assert_eq!(args(&r, |s| s.set(RowName::Action, "continue")), "--model opus[1m] -c");
     assert_eq!(args(&r, |s| s.set(RowName::Action, "worktree")), "--model opus[1m] -w");
     assert_eq!(
@@ -220,11 +212,10 @@ fn each_row_maps_to_its_flag() {
         args(&r, |s| {
             s.set(RowName::Model, "opus1m");
             s.set(RowName::Effort, "ultracode");
-            s.set(RowName::Advisor, "fable");
             s.set(RowName::Permission, "plan");
             s.set(RowName::Mode, "safe");
         }),
-        "--model opus[1m] --effort ultracode --advisor fable --permission-mode plan --safe-mode"
+        "--model opus[1m] --effort ultracode --permission-mode plan --safe-mode"
     );
 }
 
@@ -234,7 +225,7 @@ fn resume_carries_id_and_fork() {
     let mut s = r.new_state();
     s.set(RowName::Action, "resume");
     assert_eq!(
-        launch_args(&r, &s, Some("abc123"), true, None, "", "").join(" "),
+        launch_args(&r, &s, Some("abc123"), true, None, "").join(" "),
         "--model opus[1m] --resume abc123 --fork-session"
     );
 }
@@ -244,20 +235,14 @@ fn default_pins_opus_when_account_lacks_fable() {
     let r = four();
     let s = r.new_state();
     let none: Vec<String> = Vec::new();
+    assert_eq!(launch_args(&r, &s, None, false, Some(&none), "fable").join(" "), "--model opus[1m]");
     assert_eq!(
-        launch_args(&r, &s, None, false, Some(&none), "fable", "").join(" "),
-        "--model opus[1m]"
-    );
-    assert_eq!(
-        launch_args(&r, &s, None, false, None, "fable", "").join(" "),
+        launch_args(&r, &s, None, false, None, "fable").join(" "),
         "--model fable",
         "no information: the settings family"
     );
     let fable = vec!["fable".to_owned()];
-    assert_eq!(
-        launch_args(&r, &s, None, false, Some(&fable), "fable", "").join(" "),
-        "--model fable"
-    );
+    assert_eq!(launch_args(&r, &s, None, false, Some(&fable), "fable").join(" "), "--model fable");
 }
 
 #[test]
@@ -266,7 +251,7 @@ fn a_hidden_model_row_still_pins_the_unavailable_default() {
     r.apply_rows(&[RowName::Account, RowName::Effort]);
     let none: Vec<String> = Vec::new();
     assert_eq!(
-        launch_args(&r, &r.new_state(), None, false, Some(&none), "fable", "").join(" "),
+        launch_args(&r, &r.new_state(), None, false, Some(&none), "fable").join(" "),
         "--model opus[1m]"
     );
 }
@@ -280,7 +265,6 @@ fn a_hidden_row_with_a_pinned_value_launches_as_if_picked_on_a_shown_row() {
     let values = [
         (RowName::Model, "fable"),
         (RowName::Effort, "high"),
-        (RowName::Advisor, "opus"),
         (RowName::Permission, "bypass"),
         (RowName::Mode, "safe"),
     ];
@@ -292,7 +276,7 @@ fn a_hidden_row_with_a_pinned_value_launches_as_if_picked_on_a_shown_row() {
     assert_eq!(args(&hidden, |_| {}), picked);
     assert_eq!(
         picked,
-        "--model fable --effort high --advisor opus --permission-mode bypassPermissions --safe-mode"
+        "--model fable --effort high --permission-mode bypassPermissions --safe-mode"
     );
 }
 
@@ -348,7 +332,7 @@ fn a_pinned_model_of_a_family_the_account_lacks_snaps_like_a_remembered_one() {
     assert_eq!(s.get(RowName::Model), "opus1m");
     let none: Vec<String> = Vec::new();
     assert_eq!(
-        launch_args(&r, &s, None, false, Some(&none), "fable", "").join(" "),
+        launch_args(&r, &s, None, false, Some(&none), "fable").join(" "),
         "--model opus[1m]",
         "fable snaps to default, which pins opus on an account without fable (CS-231)"
     );
@@ -401,18 +385,11 @@ fn snap_resets_hidden_family_and_its_mark() {
 #[test]
 fn honest_label_names_the_pin() {
     let r = four();
+    assert_eq!(honest_default_label(&r, "default (Fable 5.1[1M])", Some(&[])), "default (Opus[1M])");
     assert_eq!(
-        honest_default_label(&r, "default (Fable 5.1[1M])", Some(&[]), RowName::Model),
-        "default (Opus[1M])"
-    );
-    assert_eq!(
-        honest_default_label(&r, "fable", Some(&[]), RowName::Advisor),
-        "opus",
-        "CS-1044: the advisor pin, bare like the label came in"
-    );
-    assert_eq!(
-        honest_default_label(&r, "default (fable)", Some(&[]), RowName::Advisor),
-        "default (opus)"
+        honest_default_label(&r, "fable", Some(&[])),
+        "Opus[1M]",
+        "bare like the label came in"
     );
 }
 
@@ -431,26 +408,6 @@ fn family_match_catches_non_canonical_settings_ids() {
     assert!(!default_model_unavailable("opus", Some(&[])));
     assert!(!default_model_unavailable("fable5", Some(&["fable".to_owned()])));
     assert!(!default_model_unavailable("fable5", None), "no information hides nothing");
-}
-
-#[test]
-fn default_advisor_pins_opus_when_account_lacks_fable() {
-    let r = four();
-    let s = r.new_state();
-    let none: Vec<String> = Vec::new();
-    // The first pair is the resolved `--model`.
-    let run = |avail: Option<&[String]>, adv: &str| launch_args(&r, &s, None, false, avail, "", adv)[2..].join(" ");
-    assert_eq!(run(Some(&none), "fable5"), "--advisor opus");
-    assert_eq!(run(None, "fable"), "", "no information pins nothing");
-    assert_eq!(run(Some(&["fable".to_owned()]), "fable"), "");
-    assert_eq!(run(Some(&none), "opus"), "");
-    let mut off = r.new_state();
-    off.set(RowName::Advisor, "off");
-    assert_eq!(
-        launch_args(&r, &off, None, false, Some(&none), "", "fable")[2..].join(" "),
-        "",
-        "off stays off"
-    );
 }
 
 #[test]

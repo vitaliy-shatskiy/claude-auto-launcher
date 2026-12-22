@@ -15,12 +15,11 @@ use crate::types::LabelDefaults;
 use crate::ui::Term;
 use crate::{env, maintenance, projects};
 
-/// The `default (X)` labels: the canonical root's model and advisor, every account's defaults.
+/// The `default (X)` labels: the canonical root's model, every account's defaults.
 pub(in crate::app) fn label_defaults(canonical_root: &str, accounts: &[(String, String)]) -> LabelDefaults {
     let settings = |root: &str| Path::new(root).join("settings.json");
     LabelDefaults {
         model: env::default_model_label(&settings(canonical_root)),
-        advisor: env::default_advisor_label(&settings(canonical_root)),
         by_account: accounts
             .iter()
             .map(|(key, root)| (key.clone(), env::default_labels(&settings(root))))

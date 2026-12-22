@@ -15,7 +15,6 @@ fn view(color: bool) -> LaunchView {
         limits: crate::types::Limits::new(),
         version: crate::types::VersionInfo::default(),
         default_model_label: "default".into(),
-        default_advisor_label: "default".into(),
         labels_by_account: std::collections::BTreeMap::new(),
         running: Vec::new(),
         mcp: String::new(),

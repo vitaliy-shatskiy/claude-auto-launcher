@@ -30,7 +30,6 @@ pub struct RunRequest {
     pub action: String,
     pub model: Option<String>,
     pub effort: Option<String>,
-    pub advisor: Option<String>,
     pub permission: Option<String>,
     pub mode: Option<String>,
     pub resume_id: Option<String>,
@@ -46,7 +45,6 @@ impl RunRequest {
         match name {
             RowName::Model => self.model.as_deref(),
             RowName::Effort => self.effort.as_deref(),
-            RowName::Advisor => self.advisor.as_deref(),
             RowName::Permission => self.permission.as_deref(),
             RowName::Mode => self.mode.as_deref(),
             RowName::Account | RowName::Remote | RowName::Action | RowName::CodeMode | RowName::Plugin(_) => None,
@@ -140,13 +138,7 @@ pub fn resolve_run(req: &RunRequest, roster: &Roster, limits: &Limits, prefs_fil
     let have = available(limits, account);
     let mut state = account_state(prefs_file, account, roster);
     state.restored.clear();
-    for name in [
-        RowName::Model,
-        RowName::Effort,
-        RowName::Advisor,
-        RowName::Permission,
-        RowName::Mode,
-    ] {
+    for name in [RowName::Model, RowName::Effort, RowName::Permission, RowName::Mode] {
         let key = name.key();
         let Some(row) = roster.row(name) else {
             if req.row(name).is_some() {

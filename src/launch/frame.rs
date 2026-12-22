@@ -22,7 +22,6 @@ pub struct LaunchFrameInput<'a> {
     /// Explicit restore marks and age; `None` reads them off the state (per tab).
     pub restored: Option<(&'a [String], &'a str)>,
     pub default_model_label: &'a str,
-    pub default_advisor_label: &'a str,
     pub default_labels: &'a DefaultLabels,
     pub style: Style,
     /// The self-update line, drawn dim on the page's last row.
@@ -66,7 +65,6 @@ fn option_rows(
     let available = limit.and_then(|l| l.available_models.as_deref());
     let ctx = OptionText {
         default_model_label: inp.default_model_label,
-        default_advisor_label: inp.default_advisor_label,
         available,
         default_labels: inp.default_labels,
     };

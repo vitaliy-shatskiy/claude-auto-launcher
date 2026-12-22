@@ -182,7 +182,7 @@ impl Plugins {
     pub fn choice(&self, plugin: usize, state: &LaunchState, resume_id: Option<&str>) -> Value {
         json!({
             "account": state.get(RowName::Account), "project": state.project, "action": state.get(RowName::Action),
-            "model": state.get(RowName::Model), "effort": state.get(RowName::Effort), "advisor": state.get(RowName::Advisor),
+            "model": state.get(RowName::Model), "effort": state.get(RowName::Effort),
             "permission": state.get(RowName::Permission), "codemode": state.get(RowName::CodeMode),
             "mode": state.get(RowName::Mode), "resumeId": resume_id,
             "rows": self.own_rows(plugin, state),

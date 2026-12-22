@@ -26,12 +26,11 @@ pub use row_name::RowName;
 pub const PROJECT_ACTION: &str = "project";
 
 /// The rows config `rows` may name, in the order the launch screen draws them by default.
-pub const CONFIG_ROWS: [RowName; 8] = [
+pub const CONFIG_ROWS: [RowName; 7] = [
     RowName::Account,
     RowName::Remote,
     RowName::Model,
     RowName::Effort,
-    RowName::Advisor,
     RowName::Permission,
     RowName::CodeMode,
     RowName::Mode,
@@ -41,10 +40,9 @@ pub const CONFIG_ROWS: [RowName; 8] = [
 pub const MODEL_FAMILY_KEYS: [(&str, &str); 4] = [("haiku", "haiku"), ("sonnet", "sonnet1m"), ("opus", "opus1m"), ("fable", "fable")];
 
 /// The habit rows remembered per account.
-pub const PROFILE_FIELDS: [RowName; 6] = [
+pub const PROFILE_FIELDS: [RowName; 5] = [
     RowName::Model,
     RowName::Effort,
-    RowName::Advisor,
     RowName::Permission,
     RowName::CodeMode,
     RowName::Remote,
@@ -116,7 +114,6 @@ fn base_rows() -> Vec<RowDef> {
             "effort",
             &["default", "low", "medium", "high", "xhigh", "max", "ultracode"],
         ),
-        RowDef::plain(RowName::Advisor, "advisor", &["default", "fable", "opus", "off"]),
         RowDef::plain(
             RowName::Permission,
             "permission",
@@ -147,9 +144,6 @@ fn every_row() -> impl Iterator<Item = RowDef> {
 
 /// The model row key a 'default' launch pins on an account lacking the default's family.
 const UNAVAILABLE_DEFAULT_KEY: &str = "opus1m";
-
-/// The advisor row value a 'default' launch pins there for the same reason.
-const UNAVAILABLE_DEFAULT_ADVISOR: &str = "opus";
 
 /// The account roster and the rows it shapes.
 #[derive(Debug, Clone)]

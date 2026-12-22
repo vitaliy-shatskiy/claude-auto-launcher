@@ -15,7 +15,7 @@ use crate::sys;
 pub struct Prefs {
     pub account: Option<String>,
     pub saved_at_ms: Option<i64>,
-    /// Account -> its profile entry (Model, Effort, Advisor, Permission, Remote, Project, `SavedAtMs`).
+    /// Account -> its profile entry (Model, Effort, Permission, Remote, Project, `SavedAtMs`).
     pub profiles: Map<String, Value>,
     /// The file exists but could not be read: saving would delete profiles this process cannot see.
     pub unreadable: bool,

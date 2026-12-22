@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::{LaunchState, MODEL_FAMILY_KEYS, Roster, RowDef, RowName, UNAVAILABLE_DEFAULT_ADVISOR, UNAVAILABLE_DEFAULT_KEY};
+use super::{LaunchState, MODEL_FAMILY_KEYS, Roster, RowDef, RowName, UNAVAILABLE_DEFAULT_KEY};
 use crate::theme;
 use crate::types::DefaultLabels;
 
@@ -15,15 +15,15 @@ const HIDEABLE_FAMILIES: [&str; 1] = ["fable"];
 fn option_family(row: RowName, key: &str) -> Option<&'static str> {
     let k = key.to_ascii_lowercase();
     match (row, k.as_str()) {
-        (RowName::Model | RowName::Advisor, "fable") => Some("fable"),
-        (RowName::Model, "opus1m") | (RowName::Advisor, "opus") => Some("opus"),
+        (RowName::Model, "fable") => Some("fable"),
+        (RowName::Model, "opus1m") => Some("opus"),
         (RowName::Model, "sonnet1m") => Some("sonnet"),
         _ => None,
     }
 }
 
 fn has_family_map(row: RowName) -> bool {
-    matches!(row, RowName::Model | RowName::Advisor)
+    row == RowName::Model
 }
 
 /// `None` hides nothing; an answer hides every hideable family not in it.
@@ -40,7 +40,6 @@ pub fn hidden_families(available: Option<&[String]>) -> Vec<&'static str> {
 #[derive(Debug, Clone, Copy)]
 pub struct OptionText<'a> {
     pub default_model_label: &'a str,
-    pub default_advisor_label: &'a str,
     pub available: Option<&'a [String]>,
     pub default_labels: &'a DefaultLabels,
 }
@@ -51,7 +50,6 @@ impl<'a> OptionText<'a> {
     pub fn plain(available: Option<&'a [String]>, default_labels: &'a DefaultLabels) -> Self {
         Self {
             default_model_label: "default",
-            default_advisor_label: "default",
             available,
             default_labels,
         }
@@ -69,16 +67,13 @@ impl<'a> OptionText<'a> {
         let is_default = key.eq_ignore_ascii_case("default");
         if is_default {
             if let Some(resolved) = self.default_labels.get(row.name.as_str()).filter(|v| !v.is_empty()) {
-                if matches!(row.name, RowName::Model | RowName::Advisor) {
-                    return honest_default_label(roster, resolved, self.available, row.name);
+                if row.name == RowName::Model {
+                    return honest_default_label(roster, resolved, self.available);
                 }
                 return resolved.clone();
             }
             if row.name == RowName::Model {
-                return honest_default_label(roster, self.default_model_label, self.available, RowName::Model);
-            }
-            if row.name == RowName::Advisor {
-                return honest_default_label(roster, self.default_advisor_label, self.available, RowName::Advisor);
+                return honest_default_label(roster, self.default_model_label, self.available);
             }
         }
         row.labels
@@ -124,15 +119,11 @@ pub fn default_model_unavailable(label: &str, available: Option<&[String]>) -> b
 }
 
 /// An unavailable default names the pin the launch passes instead.
-pub fn honest_default_label(roster: &Roster, label: &str, available: Option<&[String]>, row: RowName) -> String {
+pub fn honest_default_label(roster: &Roster, label: &str, available: Option<&[String]>) -> String {
     if !default_model_unavailable(label, available) {
         return label.to_owned();
     }
-    let runs = if row == RowName::Model {
-        roster.unavailable_default_model().1
-    } else {
-        UNAVAILABLE_DEFAULT_ADVISOR.to_owned()
-    };
+    let runs = roster.unavailable_default_model().1;
     if label.starts_with("default (") {
         format!("default ({runs})")
     } else {
@@ -192,16 +183,15 @@ pub fn is_hidden_row_value(roster: &Roster, row: &RowDef, key: &str, ctx: &Optio
     has(&visible_row_values(roster, row, &ctx.unfolded())) && !has(&visible_row_values(roster, row, ctx))
 }
 
-/// A remembered Model/Advisor of a hidden family loses its restore mark and goes back to its
+/// A remembered model of a hidden family loses its restore mark and goes back to its
 /// default; the model row has no `default`, so a `default` model resolves to an explicit key, or
 /// stays `default` (no cell selected) for a `settings_model` the launch passes verbatim.
 pub fn availability_snap(roster: &Roster, state: &mut LaunchState, available: Option<&[String]>, settings_model: &str) {
     let hidden = hidden_families(available);
-    for rn in [RowName::Model, RowName::Advisor] {
-        if option_family(rn, state.get(rn)).is_some_and(|f| hidden.contains(&f)) {
-            state.set(rn, "default");
-            state.restored.retain(|r| !r.eq_ignore_ascii_case(rn.as_str()));
-        }
+    let rn = RowName::Model;
+    if option_family(rn, state.get(rn)).is_some_and(|f| hidden.contains(&f)) {
+        state.set(rn, "default");
+        state.restored.retain(|r| !r.eq_ignore_ascii_case(rn.as_str()));
     }
     if state.get(RowName::Model).eq_ignore_ascii_case("default")
         && let Some(key) = default_model_key(roster, settings_model, available)

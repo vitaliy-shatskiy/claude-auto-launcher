@@ -38,7 +38,6 @@ fn request() -> RunRequest {
         action: "new".into(),
         model: Some("opus1m".into()),
         effort: Some("high".into()),
-        advisor: Some("off".into()),
         permission: Some("auto".into()),
         mode: Some("safe".into()),
         resume_id: None,
@@ -64,7 +63,7 @@ fn resolve(req: &RunRequest) -> Result<LaunchState, String> {
 fn a_json_object_becomes_a_request() {
     let req = parse(
         r#"{"account":"main","project":"C:\\p","action":"resume","model":"opus1m","effort":"high",
-            "advisor":"off","permission":"auto","mode":"safe","resumeId":"abc","fork":true}"#,
+            "permission":"auto","mode":"safe","resumeId":"abc","fork":true}"#,
     )
     .unwrap();
     assert_eq!(req.account, "main");
@@ -107,7 +106,6 @@ fn every_row_of_the_screen_is_required_so_a_dropped_one_cannot_launch_on_a_silen
     for (key, drop) in [
         ("model", (|r| r.model = None) as fn(&mut RunRequest)),
         ("effort", |r| r.effort = None),
-        ("advisor", |r| r.advisor = None),
         ("permission", |r| r.permission = None),
         ("mode", |r| r.mode = None),
     ] {
@@ -124,10 +122,10 @@ fn a_row_the_screen_does_not_show_is_refused_and_keeps_its_pin() {
     r.apply_rows(&[RowName::Account, RowName::Remote, RowName::Model, RowName::Effort]);
     let mut req = request();
     let err = resolve_run(&req, &r, &Limits::new(), &Prefs::default()).unwrap_err();
-    assert!(err.starts_with("advisor"), "{err}");
-    (req.advisor, req.permission, req.mode) = (None, None, None);
+    assert!(err.starts_with("permission"), "{err}");
+    (req.permission, req.mode) = (None, None);
     let state = resolve_run(&req, &r, &Limits::new(), &Prefs::default()).unwrap();
-    assert_eq!(state.get(RowName::Advisor), "default");
+    assert_eq!(state.get(RowName::Permission), "default");
 }
 
 #[test]
@@ -158,7 +156,6 @@ fn a_value_outside_its_row_names_the_row() {
     for (key, set) in [
         ("model", (|r, v| r.model = Some(v)) as fn(&mut RunRequest, String)),
         ("effort", |r, v| r.effort = Some(v)),
-        ("advisor", |r, v| r.advisor = Some(v)),
         ("permission", |r, v| r.permission = Some(v)),
         ("mode", |r, v| r.mode = Some(v)),
         ("action", |r, v| r.action = v),
@@ -177,10 +174,6 @@ fn a_family_the_account_lacks_is_refused_because_the_screen_would_not_offer_it()
     let lacking = limits_without_fable("main");
     let err = resolve_run(&req, &roster(), &lacking, &Prefs::default()).unwrap_err();
     assert!(err.starts_with("model"), "{err}");
-    req.model = Some("opus1m".into());
-    req.advisor = Some("fable".into());
-    let err = resolve_run(&req, &roster(), &lacking, &Prefs::default()).unwrap_err();
-    assert!(err.starts_with("advisor"), "{err}");
 }
 
 #[test]
@@ -244,7 +237,6 @@ fn the_state_carries_the_request_and_the_remembered_remote() {
     let state = resolve_run(&req, &roster(), &Limits::new(), &prefs).unwrap();
     assert_eq!(state.get(RowName::Model), "opus1m", "the request wins over the remembered row");
     assert_eq!(state.get(RowName::Effort), "high");
-    assert_eq!(state.get(RowName::Advisor), "off");
     assert_eq!(state.get(RowName::Permission), "auto");
     assert_eq!(state.get(RowName::Mode), "safe");
     assert_eq!(state.get(RowName::Action), "new");
@@ -291,7 +283,7 @@ impl Options {
 fn the_rows_follow_the_screen_without_account_and_remote_and_the_actions_come_apart() {
     let v = Options::new().json();
     let names: Vec<&str> = v["rows"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["model", "effort", "advisor", "permission", "mode"]);
+    assert_eq!(names, ["model", "effort", "permission", "mode"]);
     assert_eq!(v["actions"], json!(["new", "continue", "resume", "worktree"]));
     let mut on_demand = roster();
     on_demand.add_action_row();
@@ -314,7 +306,7 @@ fn every_value_on_a_row_carries_the_label_the_screen_draws() {
         "no default model value"
     );
     assert_eq!(model["values"][2], json!({"value": "opus1m", "label": "Opus[1M]"}));
-    let permission = &v["rows"][3];
+    let permission = &v["rows"][2];
     assert_eq!(permission["values"][3], json!({"value": "acceptEdits", "label": "acceptEdits"}));
 }
 
@@ -362,7 +354,7 @@ fn a_family_the_account_lacks_is_listed_as_hidden_per_row() {
     let mut o = Options::new();
     o.limits = limits_without_fable("main");
     let v = o.json();
-    assert_eq!(v["accounts"][0]["hidden"], json!({"model": ["fable"], "advisor": ["fable"]}));
+    assert_eq!(v["accounts"][0]["hidden"], json!({"model": ["fable"]}));
     assert_eq!(v["accounts"][1]["hidden"], json!({}), "the other account answered nothing");
 }
 
@@ -374,12 +366,7 @@ fn labels(pairs: &[(&str, &str)]) -> BTreeMap<String, DefaultLabels> {
 #[test]
 fn default_labels_say_what_default_resolves_to_and_leave_out_the_uninformative() {
     let mut o = Options::new();
-    o.labels = labels(&[
-        ("Model", "Opus 5.5"),
-        ("Effort", "high"),
-        ("Advisor", "default"),
-        ("Permission", "default"),
-    ]);
+    o.labels = labels(&[("Model", "Opus 5.5"), ("Effort", "high"), ("Permission", "default")]);
     assert_eq!(
         o.main_account()["defaultLabels"],
         json!({"effort": "default (high)"}),
@@ -387,14 +374,7 @@ fn default_labels_say_what_default_resolves_to_and_leave_out_the_uninformative()
     );
 }
 
-#[test]
-fn a_default_of_a_lacking_family_is_labelled_by_the_pin_the_launch_will_pass() {
-    let mut o = Options::new();
-    o.limits = limits_without_fable("main");
-    o.labels = labels(&[("Model", "Fable 5.1"), ("Advisor", "fable")]);
-    assert_eq!(o.main_account()["defaultLabels"], json!({"advisor": "default (opus)"}));
-}
-
+/// An entry saved while the launcher still had the advisor row: its `Advisor` is read past.
 const SAVED: &str = r#"{"Version":2,"Account":"main","Profiles":{"main":{"Model":"fable","Effort":"medium","Advisor":"OFF","Remote":"off","Project":"C:\\p"}}}"#;
 
 #[test]
@@ -403,7 +383,7 @@ fn prefs_are_the_rows_the_screen_would_restore_and_never_the_remote() {
     o.prefs = parse_prefs(SAVED);
     assert_eq!(
         o.main_account()["prefs"],
-        json!({"model": "fable", "effort": "medium", "advisor": "off", "permission": "default", "mode": "normal"})
+        json!({"model": "fable", "effort": "medium", "permission": "default", "mode": "normal"})
     );
 }
 

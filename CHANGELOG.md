@@ -10,8 +10,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
   `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` for the session it starts. A config with its own `rows` list
   shows it once `codemode` is added there.
 
+### Removed
+
+- Launch screen: the `advisor` row, its `--advisor` argument, its remembered value and its field in
+  the launcher API and the plugin `choice`. Claude Code's advisor is deprecated and off for
+  subscriptions from 05.01.2027; every launch sets `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`. An old
+  config or prefs file naming `advisor` loads as before, the entry read past.
+
 ### Fixed
 
+- Model row: a Claude Code build without readable model records (2.1.354) is read from its
+  provider ids, so the row names the versions the aliases start; with nothing readable it names
+  the family alone, never a guessed version.
 - Sharing: an account's `settings.json` that differs only in the effort of a model (`modelSettings`,
   where Claude Code now keeps it) is no longer relinked, so each account keeps its own `/model` effort.
 

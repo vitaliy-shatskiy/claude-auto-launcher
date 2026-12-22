@@ -101,17 +101,16 @@
     "rows": {
       "description": "The launch rows in drawing order; an unlisted row is hidden and launches with its hiddenValues entry, else its default. account is always shown, first when unlisted. Default: every row.",
       "type": "array",
-      "items": { "type": "string", "enum": ["account", "remote", "model", "effort", "advisor", "permission", "codemode", "mode"] }
+      "items": { "type": "string", "enum": ["account", "remote", "model", "effort", "permission", "codemode", "mode"] }
     },
     "hiddenValues": {
-      "description": "Row name -> the value a hidden row launches with. Values: model a family key (haiku, sonnet1m, opus1m, fable), unlisted = the settings default; effort default, low, medium, high, xhigh, max, ultracode; advisor default, fable, opus, off; permission default, plan, auto, acceptEdits, bypass; codemode default, on, off; mode normal, safe; remote on, off.",
+      "description": "Row name -> the value a hidden row launches with. Values: model a family key (haiku, sonnet1m, opus1m, fable), unlisted = the settings default; effort default, low, medium, high, xhigh, max, ultracode; permission default, plan, auto, acceptEdits, bypass; codemode default, on, off; mode normal, safe; remote on, off.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "remote": { "type": "string" },
         "model": { "type": "string" },
         "effort": { "type": "string" },
-        "advisor": { "type": "string" },
         "permission": { "type": "string" },
         "codemode": { "type": "string" },
         "mode": { "type": "string" }

@@ -138,7 +138,7 @@ fn a_snapped_model_is_never_saved_and_follows_the_settings_on_the_next_start() {
     let (second, _) = start(&r, &saved, "sonnet", None);
     assert_eq!(second.get(RowName::Model), "sonnet1m", "settings.json changed between the starts");
     assert_eq!(
-        crate::launch::launch_args(&r, &second, None, false, None, "sonnet", "").join(" "),
+        crate::launch::launch_args(&r, &second, None, false, None, "sonnet").join(" "),
         "--model sonnet[1m]"
     );
 }

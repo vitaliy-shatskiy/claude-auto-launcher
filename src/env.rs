@@ -269,17 +269,6 @@ pub fn default_model_label(settings: &Path) -> String {
     }
 }
 
-/// 'default (none)' = read and empty; 'default' = unreadable.
-pub fn default_advisor_label(settings: &Path) -> String {
-    if !settings.exists() {
-        return "default".into();
-    }
-    match read_settings(settings) {
-        None => "default".into(),
-        Some(v) => str_field(&v, "advisorModel").map_or_else(|| "default (none)".into(), |a| format!("default ({a})")),
-    }
-}
-
 /// The `DefaultLabels` key of the raw `settings.json` `model`.
 pub const MODEL_ID: &str = "ModelId";
 
@@ -292,22 +281,14 @@ pub fn default_labels(settings: &Path) -> DefaultLabels {
     if ["account default", "plan default", ""].contains(&model.as_str()) {
         model = "default".into();
     }
-    let mut labels: DefaultLabels = [
-        ("Model", model.as_str()),
-        ("Advisor", "default"),
-        ("Effort", "default"),
-        ("Permission", "default"),
-    ]
-    .iter()
-    .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-    .collect();
+    let mut labels: DefaultLabels = [("Model", model.as_str()), ("Effort", "default"), ("Permission", "default")]
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
     if let Some(v) = settings.exists().then(|| read_settings(settings)).flatten() {
         // The raw `model`: what a default model launch resolves from (`launch::default_model_key`).
         if let Some(m) = str_field(&v, "model") {
             labels.insert(MODEL_ID.into(), m);
-        }
-        if let Some(a) = str_field(&v, "advisorModel") {
-            labels.insert("Advisor".into(), a);
         }
         if let Some(e) = str_field(&v, "effortLevel") {
             labels.insert("Effort".into(), e);
@@ -343,8 +324,6 @@ mod tests {
         );
         assert_eq!(l.get("Effort").map(String::as_str), Some("high"));
         assert_eq!(l.get("Permission").map(String::as_str), Some("auto"));
-        assert_eq!(l.get("Advisor").map(String::as_str), Some("default"));
-        assert_eq!(default_advisor_label(&p), "default (none)");
         std::fs::write(&p, "{broken").unwrap();
         assert_eq!(default_model_label(&p), "default");
         assert_eq!(default_model_label(&dir.join("missing.json")), "default");

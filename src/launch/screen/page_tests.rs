@@ -17,7 +17,6 @@ fn view() -> LaunchView {
         limits: Limits::new(),
         version: VersionInfo::default(),
         default_model_label: "default".into(),
-        default_advisor_label: "default".into(),
         labels_by_account: BTreeMap::new(),
         running: Vec::new(),
         mcp: String::new(),

@@ -26,7 +26,7 @@ fn scratch(name: &str) -> PathBuf {
 fn fake_claude(dir: &Path) {
     std::fs::write(
         dir.join("bin").join("claude.cmd"),
-        "@echo ARGV %*\r\n@echo MARK [%CLAUDE_AUTO_LAUNCHED%]\r\n@exit /b 7\r\n",
+        "@echo ARGV %*\r\n@echo MARK [%CLAUDE_AUTO_LAUNCHED%]\r\n@echo ADVISOR [%CLAUDE_CODE_DISABLE_ADVISOR_TOOL%]\r\n@exit /b 7\r\n",
     )
     .unwrap();
 }
@@ -44,6 +44,7 @@ fn launcher(dir: &Path) -> Command {
         .env_remove("CLAUDE_AUTO_PREVIEW")
         .env_remove("CLAUDE_CONFIG_DIR")
         .env_remove("CLAUDE_AUTO_LAUNCHED")
+        .env_remove("CLAUDE_CODE_DISABLE_ADVISOR_TOOL")
         .env_remove("CLAUDE_AUTO_DEBUG")
         .current_dir(dir);
     c
@@ -78,6 +79,10 @@ fn arguments_pass_through_verbatim_with_exit_code_and_marker() {
     let (plain, quoted) = (format!("{head}{}", mcp.display()), format!("{head}\"{}\"", mcp.display()));
     assert!(out.contains(&plain) || out.contains(&quoted), "{out}");
     assert!(out.contains("MARK [1]"), "CLAUDE_AUTO_LAUNCHED=1 for the child: {out}");
+    assert!(
+        out.contains("ADVISOR [1]"),
+        "the deprecated advisor is off, even on pass-through: {out}"
+    );
     assert!(out.contains("-> work account"), "{out}");
     std::fs::remove_dir_all(&d).unwrap();
 }
@@ -473,7 +478,7 @@ fn preview_steps_rows_into_launch_arguments() {
     let out = text(&o);
     assert!(out.contains("account            : personal"), "{out}");
     assert!(
-        out.contains("launch args        : --model fable --effort xhigh --advisor fable"),
+        out.contains("launch args        : --model fable --effort xhigh --permission-mode plan"),
         "{out}"
     );
     let personal = d.join("home").join(".claude-acct2");

@@ -18,7 +18,6 @@ fn view() -> LaunchView {
         limits: Limits::new(),
         version: v("2.1.1"),
         default_model_label: "default".into(),
-        default_advisor_label: "default".into(),
         labels_by_account: BTreeMap::new(),
         running: Vec::new(),
         mcp: String::new(),
@@ -131,7 +130,6 @@ fn installed() -> UpdateFound {
     let mut f = found(v("2.1.2"), Some(haiku_label("Haiku 9.9")));
     f.defaults = Some(crate::types::LabelDefaults {
         model: "default (Opus 9)".into(),
-        advisor: "default".into(),
         by_account: BTreeMap::new(),
     });
     f

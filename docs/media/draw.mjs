@@ -59,7 +59,7 @@ function heroSteps(p) {
     { title: 'account', edge: 'w/s',
       detail: [['main ', p.green, true], ['34%', p.green], ['  ┊  team ', p.muted], ['12%', p.green], ['  ┊  night ', p.muted], ['78%', p.amber]] },
     { title: 'launch rows', edge: 'enter',
-      detail: [['model ', p.muted], ['Opus', p.green, true], ['  effort ', p.muted], ['xhigh', p.green, true], ['  advisor ', p.muted], ['opus', p.green, true]] },
+      detail: [['model ', p.muted], ['Opus', p.green, true], ['  effort ', p.muted], ['xhigh', p.green, true]] },
     { title: 'project', edge: 'enter · c · r · t',
       detail: [['new', p.green, true], ['  ·  continue  ·  resume  ·  worktree', p.muted]] },
     { title: 'claude',

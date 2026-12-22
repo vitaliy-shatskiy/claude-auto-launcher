@@ -438,7 +438,11 @@ fn name_list<T: Copy + PartialEq>(raw: &Value, key: &str, what: &str, known: &[(
 fn row_list(raw: &Value, warnings: &mut Vec<String>) -> Option<Vec<RowName>> {
     let lower: Vec<String> = CONFIG_ROWS.iter().map(|r| r.key()).collect();
     let known: Vec<(&str, RowName)> = lower.iter().map(String::as_str).zip(CONFIG_ROWS).collect();
-    let mut rows = name_list(raw, "rows", "row name(s)", &known, warnings)?;
+    let current = match raw {
+        Value::Array(items) => Value::Array(items.iter().filter(|v| !RowName::is_retired(ps_str(v).trim())).cloned().collect()),
+        other => other.clone(),
+    };
+    let mut rows = name_list(&current, "rows", "row name(s)", &known, warnings)?;
     if !rows.contains(&RowName::Account) {
         rows.insert(0, RowName::Account);
     }
@@ -455,6 +459,9 @@ fn hidden_values(raw: &Value, model_order: Option<&[String]>, warnings: &mut Vec
     };
     let catalog = Roster::catalog(model_order);
     for (key, v) in map {
+        if RowName::is_retired(key) {
+            continue;
+        }
         let value = ps_str(v);
         let def = RowName::parse(key)
             .filter(|r| CONFIG_ROWS.contains(r) && *r != RowName::Account)

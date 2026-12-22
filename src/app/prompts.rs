@@ -17,16 +17,8 @@ pub(super) fn plain_start_args(run: &Run, choice: &str, child: &mut ChildEnv) ->
     let mut state = run.roster.new_state();
     state.set(RowName::Account, choice);
     crate::launch::apply_child_env(&state, child);
-    let label = |k: &str| labels.get(k).map_or("", String::as_str);
-    launch_args(
-        &run.roster,
-        &state,
-        None,
-        false,
-        None,
-        label(crate::env::MODEL_ID),
-        label("Advisor"),
-    )
+    let model = labels.get(crate::env::MODEL_ID).map_or("", String::as_str);
+    launch_args(&run.roster, &state, None, false, None, model)
 }
 
 /// The no-UI prompts: the roster's account letters, then the remote question.

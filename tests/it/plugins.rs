@@ -57,7 +57,7 @@ fn again(dir: &Path) -> Command {
 fn run_line(project: &Path) -> String {
     serde_json::json!({
         "account": "main", "project": project.to_string_lossy(), "action": "new",
-        "model": "haiku", "effort": "high", "advisor": "off", "permission": "auto", "mode": "safe",
+        "model": "haiku", "effort": "high", "permission": "auto", "mode": "safe",
         "pluginRows": { "tick.ticket": "ABC-1" }
     })
     .to_string()

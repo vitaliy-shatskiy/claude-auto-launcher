@@ -21,15 +21,14 @@ pub struct LimitRecord {
 /// Account key -> its limits.
 pub type Limits = BTreeMap<String, LimitRecord>;
 
-/// Row name (`Model`, `Effort`, `Advisor`, `Permission`) -> what 'default' resolves to there.
+/// Row name (`Model`, `Effort`, `Permission`) -> what 'default' resolves to there.
 pub type DefaultLabels = BTreeMap<String, String>;
 
-/// The `default (X)` labels of the launch screen: the canonical root's model and advisor, and
-/// every account's resolved defaults.
+/// The `default (X)` labels of the launch screen: the canonical root's model, and every
+/// account's resolved defaults.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LabelDefaults {
     pub model: String,
-    pub advisor: String,
     pub by_account: BTreeMap<String, DefaultLabels>,
 }
 

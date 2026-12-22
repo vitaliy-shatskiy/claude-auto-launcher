@@ -74,7 +74,6 @@ fn view(cfg: &Config, ctx: &PathCtx) -> LaunchView {
         limits: env::rate_limit_summary(&cfg.accounts, &rate_dir, now_ms()),
         version: VersionInfo::default(),
         default_model_label: defaults.model,
-        default_advisor_label: defaults.advisor,
         labels_by_account: defaults.by_account,
         running: Vec::new(),
         mcp: String::new(),

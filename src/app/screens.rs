@@ -86,7 +86,6 @@ pub(super) fn run_ui(
         limits: env::rate_limit_summary(&run.cfg.accounts, &rate_dir, now_ms()),
         version,
         default_model_label: defaults.model,
-        default_advisor_label: defaults.advisor,
         labels_by_account: defaults.by_account,
         running: Vec::new(),
         mcp: maintenance::last_mcp_check(&run.ctx.home, theme::glyphs(style.ascii).dot),

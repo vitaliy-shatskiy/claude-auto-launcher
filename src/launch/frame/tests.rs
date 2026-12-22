@@ -6,12 +6,7 @@ use crate::types::LimitRecord;
 
 mod page;
 
-const NOW_LABELS: [(&str, &str); 4] = [
-    ("Model", "Opus 5.5[1M]"),
-    ("Effort", "high"),
-    ("Permission", "auto"),
-    ("Advisor", "default"),
-];
+const NOW_LABELS: [(&str, &str); 3] = [("Model", "Opus 5.5[1M]"), ("Effort", "high"), ("Permission", "auto")];
 
 fn golden_limits() -> Limits {
     let rec = |f, s, age: &str, m: Option<i64>, ml: Option<&str>| LimitRecord {
@@ -35,9 +30,8 @@ fn real_state(r: &Roster) -> LaunchState {
     let mut s = snapped(r);
     s.set(RowName::Model, "opus1m");
     s.set(RowName::Effort, "xhigh");
-    s.set(RowName::Advisor, "fable");
     s.set(RowName::Permission, "bypass");
-    s.restored = ["Model", "Effort", "Advisor", "Permission"].map(String::from).to_vec();
+    s.restored = ["Model", "Effort", "Permission"].map(String::from).to_vec();
     s.restored_age = "2 min".into();
     s
 }
@@ -72,7 +66,6 @@ fn render(r: &Roster, c: &Case<'_>) -> String {
         running: &[],
         mcp: "",
         default_model_label: c.model_label,
-        default_advisor_label: "default",
         default_labels: c.labels,
         style: c.style,
     };
@@ -202,7 +195,6 @@ fn narrow_tier_draws_compact_rows_inside_the_frame() {
         running: &[],
         mcp: "",
         default_model_label: "default",
-        default_advisor_label: "default",
         default_labels: &labels,
         style: Style { color: false, ascii: true },
     };
@@ -237,7 +229,6 @@ fn frame_at(r: &Roster, s: &LaunchState, limits: &Limits, width: usize) -> Frame
         running: &[],
         mcp: "",
         default_model_label: "default",
-        default_advisor_label: "default",
         default_labels: &labels,
         style: Style {
             color: false,
@@ -416,7 +407,6 @@ fn row_map_points_at_the_drawn_lines() {
         running: &[],
         mcp: "",
         default_model_label: "default",
-        default_advisor_label: "default",
         default_labels: &labels,
         style: Style { color: false, ascii: true },
     };
@@ -522,7 +512,6 @@ fn too_small_terminal_gets_the_size_frame() {
         running: &[],
         mcp: "",
         default_model_label: "default",
-        default_advisor_label: "default",
         default_labels: &d,
         style: Style { color: false, ascii: true },
     };

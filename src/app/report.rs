@@ -93,12 +93,6 @@ pub(super) fn preview_summary(
         ),
         Fg::Plain,
     );
-    let advisor = if child.effective("CLAUDE_CODE_DISABLE_ADVISOR_TOOL").as_deref() == Some("1") {
-        "disabled (CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1)"
-    } else {
-        "enabled"
-    };
-    out::line(&format!("advisor tool       : {advisor}"), Fg::Plain);
     let code_mode = child.effective(crate::launch::CODE_MODE_ENV).unwrap_or_else(|| "not set".into());
     out::line(&format!("code mode env      : {code_mode}"), Fg::Plain);
     out::line(&format!("launch args        : {}", launch_argv.join(" ")), Fg::Plain);

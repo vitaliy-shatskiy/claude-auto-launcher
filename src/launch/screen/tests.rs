@@ -12,7 +12,6 @@ fn view() -> LaunchView {
         limits: Limits::new(),
         version: VersionInfo::default(),
         default_model_label: "default".into(),
-        default_advisor_label: "default".into(),
         labels_by_account: BTreeMap::new(),
         running: Vec::new(),
         mcp: String::new(),
@@ -248,7 +247,7 @@ fn names(r: &Roster) -> Vec<RowName> {
     r.rows.iter().map(|x| x.name).collect()
 }
 
-const ALL: [RowName; 8] = crate::launch::CONFIG_ROWS;
+const ALL: [RowName; 7] = crate::launch::CONFIG_ROWS;
 
 #[test]
 fn row_keys_change_no_rows_on_the_launch_screen() {
@@ -291,8 +290,8 @@ fn rows_saved_in_maintenance_apply_on_return() {
 
 #[test]
 fn a_row_hidden_mid_run_never_takes_a_value_from_another_tabs_stash() {
-    // work: effort -> low, advisor -> fable; tab to personal; maintenance hides both (effort
-    // pinned high); tab back to work: the stash must not bring low or fable back.
+    // work: effort -> low, permission -> plan; tab to personal; maintenance hides both (effort
+    // pinned high); tab back to work: the stash must not bring low or plan back.
     let keys = "DownArrow,DownArrow,DownArrow,RightArrow,DownArrow,RightArrow,UpArrow,UpArrow,UpArrow,UpArrow,RightArrow,u,LeftArrow,Enter";
     let mut r = four();
     let mut store = FakeStore {
@@ -306,10 +305,10 @@ fn a_row_hidden_mid_run_never_takes_a_value_from_another_tabs_stash() {
     let st = r.new_state();
     let out = edit(&mut r, st, &mut store, keys).0.unwrap();
     assert_eq!(out.get(RowName::Account), "work", "back on the first tab");
-    assert_eq!((out.get(RowName::Effort), out.get(RowName::Advisor)), ("high", "default"));
-    assert!(!out.is_restored(RowName::Effort) && !out.is_restored(RowName::Advisor));
+    assert_eq!(out.get(RowName::Effort), "high");
+    assert!(!out.is_restored(RowName::Effort));
     assert_eq!(
-        super::super::launch_args(&r, &out, None, false, None, "", "").join(" "),
+        super::super::launch_args(&r, &out, None, false, None, "").join(" "),
         "--model opus[1m] --effort high"
     );
 }

@@ -1,7 +1,7 @@
 //! The launch modes and the claude arguments a launch state produces. Pure.
 
-use super::options::{default_model_key, default_model_unavailable};
-use super::{LaunchState, Roster, RowName, UNAVAILABLE_DEFAULT_ADVISOR};
+use super::options::default_model_key;
+use super::{LaunchState, Roster, RowName};
 use crate::types::ChildEnv;
 use std::str::FromStr;
 
@@ -123,18 +123,14 @@ fn apply_code_mode(state: &LaunchState, child: &mut ChildEnv) {
     child.set(CODE_MODE_ENV, value);
 }
 
-/// The rows that reach the child as environment, never as arguments: advisor `off` and code mode.
+/// The rows that reach the child as environment, never as arguments: code mode.
 pub fn apply_child_env(state: &LaunchState, child: &mut ChildEnv) {
-    if state.get(RowName::Advisor).eq_ignore_ascii_case("off") {
-        child.set("CLAUDE_CODE_DISABLE_ADVISOR_TOOL", "1");
-    }
     apply_code_mode(state, child);
 }
 
 /// A default state yields only `--model`: the model row has no `default`, so `settings_model`
 /// (the raw `settings.json` `model`) resolves to a row key, the pin when the account lacks its family,
-/// or passes verbatim when it is no family alias;
-/// `default_advisor` (the raw `advisorModel`) gets the same pin on the advisor row.
+/// or passes verbatim when it is no family alias.
 pub fn launch_args(
     roster: &Roster,
     state: &LaunchState,
@@ -142,7 +138,6 @@ pub fn launch_args(
     fork: bool,
     available: Option<&[String]>,
     settings_model: &str,
-    default_advisor: &str,
 ) -> Vec<String> {
     let mut a = Vec::new();
     // A hidden model row pinned by `hiddenValues` passes its value as a shown one would; a
@@ -162,14 +157,6 @@ pub fn launch_args(
     }
     if !state.get(RowName::Effort).eq_ignore_ascii_case("default") {
         a.extend(["--effort".to_owned(), state.get(RowName::Effort).to_owned()]);
-    }
-    let advisor = if state.get(RowName::Advisor).eq_ignore_ascii_case("default") && default_model_unavailable(default_advisor, available) {
-        UNAVAILABLE_DEFAULT_ADVISOR
-    } else {
-        state.get(RowName::Advisor)
-    };
-    if ["fable", "opus"].iter().any(|v| v.eq_ignore_ascii_case(advisor)) {
-        a.extend(["--advisor".to_owned(), advisor.to_owned()]);
     }
     if !state.get(RowName::Permission).eq_ignore_ascii_case("default") {
         let mode = if state.get(RowName::Permission).eq_ignore_ascii_case("bypass") {

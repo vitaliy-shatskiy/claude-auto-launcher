@@ -50,7 +50,7 @@ Copy `target\release\claude-auto.exe` to a folder on your PATH and run `claude-a
     <td width="50%" valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/feature-accounts-dark.svg"><img alt="" src="docs/media/feature-accounts-light.svg" width="48" height="48"></picture><br>
       <b>Several accounts, one launcher</b><br>
-      A tab per account, each remembering its own model, effort, advisor, permission and code mode. Usage percentages appear on the top border when your statusline writes them.
+      A tab per account, each remembering its own model, effort, permission and code mode. Usage percentages appear on the top border when your statusline writes them.
     </td>
     <td width="50%" valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/feature-rows-dark.svg"><img alt="" src="docs/media/feature-rows-light.svg" width="48" height="48"></picture><br>
@@ -484,7 +484,7 @@ apply, the rest warn as unknown.
 | `vsecPath` | path | `""` | author setup only, see [Optional author setup](#optional-author-setup) |
 | `launchHooks[]` | paths | `[]` | `.ps1`/`.js`/`.mjs`/`.cmd`, run after the account choice with the chosen project as the working directory, each best-effort. Must be absolute. Entries run at the same time; an entry that is an array of paths runs them in order (`["a.ps1", ["b.ps1", "c.ps1"]]`) |
 | `maintenanceActions[]` | `{key, label, script, confirmTwice}` | `[]` | key is one character, a-z or 0-9, outside `u r d m p l c b` (the maintenance screen's own keys). `script` is required and must be absolute. An entry failing either check is skipped with a warning |
-| `rows[]` | row names | every row | the launch rows in drawing order: `account`, `remote`, `model`, `effort`, `advisor`, `permission`, `codemode`, `mode`. An unlisted row is hidden and launches with its `hiddenValues` entry, else its default (`mode` = normal), never a remembered choice. `account` is always shown, first when unlisted. `remote` keeps its place here while the `remote` key is off and shows once it is on. Duplicates: the first wins; unknown names are named in one warning. The rows editor (maintenance `l`) writes it |
+| `rows[]` | row names | every row | the launch rows in drawing order: `account`, `remote`, `model`, `effort`, `permission`, `codemode`, `mode`. An unlisted row is hidden and launches with its `hiddenValues` entry, else its default (`mode` = normal), never a remembered choice. `account` is always shown, first when unlisted. `remote` keeps its place here while the `remote` key is off and shows once it is on. Duplicates: the first wins; unknown names are named in one warning, except `advisor` (the row is gone: Claude Code's advisor is deprecated, every launch sets `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`), read past silently here and in `hiddenValues`. The rows editor (maintenance `l`) writes it |
 | `hiddenValues` | object | none | row name -> the value that row launches with while hidden, e.g. `{"effort": "high", "model": "fable"}`: the same claude arguments as picking it on a shown row. Values: [the table below](#row-values); `account` takes none. Saving in the rows editor keeps only hidden rows' entries: a shown row's entry and a bad entry are removed. A hidden row never takes a remembered value, not even from another account tab this run. An unknown row or value warns and is skipped. A model the account lacks falls back as a remembered one does: to the settings default (see `model` below) |
 | `modelOrder[]` | family names | `["haiku","sonnet","opus","fable"]` | the model row, in this order. An unlisted family is hidden; when it lists neither the settings family nor `opus`, a launch without a pick selects the first listed model. Unknown names warn |
 | `hiddenProjects[]` | paths | `[]` | projects the project screen leaves out. `h` appends the project's path, or removes every entry that expands to it; the other entries stay as written. A save that fails keeps the change for that run and says why. Absolute, case-insensitive; a path that no longer exists is kept. A filter or `v` still finds them |
@@ -520,7 +520,6 @@ A new account: pick its tab, start a session, type `/login` once in it.
 |---|---|
 | `model` | the families in `modelOrder`: `haiku`, `sonnet1m`, `opus1m`, `fable`. Unset (hidden row, no pick): the `settings.json` `model` family (`opus`, `sonnet[1m]` ...), else `opus1m`; any other settings value (`opusplan`, a full id) is passed verbatim |
 | `effort` | `default`, `low`, `medium`, `high`, `xhigh`, `max`, `ultracode` |
-| `advisor` | `default`, `fable`, `opus`, `off` |
 | `permission` | `default`, `plan`, `auto`, `acceptEdits`, `bypass` (= `bypassPermissions`) |
 | `codemode` | `default`, `on`, `off`: sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` to `1` or `0` for that session, `default` leaves it alone. A session started with Code Mode resumes only with it on |
 | `mode` | `normal`, `safe` |
@@ -565,7 +564,7 @@ launcher ignores unknown fields in a plugin's answers. A plugin may answer `desc
 - `rows` sit after the built-in rows on the launch screen; `default` must be one of `values` (no
   default = the first). A row's value is never remembered. The headless entries name them
   `<plugin>.<row>` under `pluginRows`.
-- `choice`: `account`, `project`, `action`, `model`, `effort`, `advisor`, `permission`, `codemode`,
+- `choice`: `account`, `project`, `action`, `model`, `effort`, `permission`, `codemode`,
   `mode`, `resumeId` and `rows` - the plugin's own rows only.
 - `preLaunch`: `env` names may not hold `=` or a control character, values and `args` no NUL (at
   most 64 variables of 8 KiB, 32 arguments of 4 KiB); one bad entry refuses the plugin's whole
@@ -725,7 +724,7 @@ The launcher sets `CLAUDE_AUTO_LAUNCHED=1` on the session it starts.
   `rows` and `hiddenValues`, `h` saves `hiddenProjects`, `p` saves `pinnedProjects`. Every other
   key is kept; a file that is not UTF-8 JSON, or whose file attributes cannot be read, is refused,
   never rewritten.
-- `~/.claude/claude-auto-prefs.json` - remembered account, model, effort, advisor, permission, code mode and
+- `~/.claude/claude-auto-prefs.json` - remembered account, model, effort, permission, code mode and
   remote choices.
 - `claude-auto-plugins.json` beside the config - the plugins' cached `describe` answers.
 - `~/.claude/launcher-logs/*.jsonl` - one file per day, 14-day retention. Records each launch: the

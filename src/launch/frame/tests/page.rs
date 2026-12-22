@@ -26,7 +26,6 @@ fn page(r: &Roster, state: &LaunchState, size: (usize, usize)) -> (Frame, Vec<St
         running: &[],
         mcp: "",
         default_model_label: "default",
-        default_advisor_label: "default",
         default_labels: &labels,
         style: Style {
             color: false,
@@ -92,7 +91,6 @@ fn full(r: &Roster, state: &LaunchState, size: (usize, usize), running: &[Runnin
         running,
         mcp: "2 of 2 \u{b7} 3 h ago",
         default_model_label: "default",
-        default_advisor_label: "default",
         default_labels: &labels,
         style: Style {
             color: false,
