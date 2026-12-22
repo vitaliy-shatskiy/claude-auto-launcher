@@ -157,7 +157,7 @@ fn the_first_frame_never_waits_for_the_update_check() {
     // Then: it drew and ended with what was known at start.
     assert!(out.is_some());
     let first = t.frames.unwrap().into_iter().next().unwrap();
-    assert!(has(&first, "Claude Code 2.1.1") && has(&first, "Haiku 5.5"), "{first:#?}");
+    assert!(has(&first, "Claude Code 2.1.1") && has(&first, "Haiku"), "{first:#?}");
     go.send(()).unwrap();
 }
 

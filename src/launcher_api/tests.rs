@@ -310,10 +310,10 @@ fn every_value_on_a_row_carries_the_label_the_screen_draws() {
     assert_eq!(model["label"], "model");
     assert_eq!(
         model["values"][0],
-        json!({"value": "haiku", "label": "Haiku 5.5"}),
+        json!({"value": "haiku", "label": "Haiku"}),
         "no default model value"
     );
-    assert_eq!(model["values"][2], json!({"value": "opus1m", "label": "Opus 5.5[1M]"}));
+    assert_eq!(model["values"][2], json!({"value": "opus1m", "label": "Opus[1M]"}));
     let permission = &v["rows"][3];
     assert_eq!(permission["values"][3], json!({"value": "acceptEdits", "label": "acceptEdits"}));
 }

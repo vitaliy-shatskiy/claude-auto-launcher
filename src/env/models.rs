@@ -1,7 +1,8 @@
 //! The model catalog read out of the installed `claude.exe`. The binary embeds one
 //! `{id:"...",family:"...",display_name:"..."}` record per model and a `latest_per_family:{...}`
-//! map, exactly what each alias starts. The scan is cached per binary (path, size, write time);
-//! every failure degrades to the static labels.
+//! map, exactly what each alias starts. A build without them (bytecode, 2.1.354 on) is read from
+//! its provider ids, the highest per family. The scan is cached per binary (path, size, write
+//! time); every failure degrades to the static labels, which name no version.
 
 use std::collections::BTreeMap;
 use std::io::Read as _;
@@ -12,15 +13,13 @@ use std::time::SystemTime;
 use regex::bytes::Regex;
 use serde_json::{Value, json};
 
-/// What the row says when the binary cannot be read. Same four families, same order, always.
-pub(crate) const STATIC_FAMILY_LABELS: [(&str, &str); 4] = [
-    ("fable", "Fable 5.2"),
-    ("opus", "Opus 5.5"),
-    ("sonnet", "Sonnet 5.5"),
-    ("haiku", "Haiku 5.5"),
-];
+/// What the row says when the binary cannot be read: no version, a guessed one goes stale with
+/// the next release. Same four families, same order, always.
+pub(crate) const STATIC_FAMILY_LABELS: [(&str, &str); 4] = [("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")];
 
 const CHUNK_BYTES: usize = 8 << 20;
+/// Bytes at the end of a chunk an id may still continue into (`claude-opus-5-` + `6`).
+const OPEN_TAIL: usize = 2;
 const OVERLAP_BYTES: usize = 64 << 10;
 
 #[expect(clippy::expect_used, reason = "constant patterns, proven by every test run")]
@@ -31,6 +30,10 @@ static LATEST: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?-u)latest_per_family:\{((?:[a-z]+:"claude-[a-z0-9.-]+",?)+)\}"#).expect("latest pattern"));
 #[expect(clippy::expect_used, reason = "constant patterns, proven by every test run")]
 static PAIR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?-u)([a-z]+):"([^"]+)""#).expect("pair pattern"));
+/// `[provider.]anthropic.` (group 1, optional), family, major, minor; stops at any non-digit, so
+/// `[1m]`, `-v1` and a packed neighbour (`claude-opus-5-6claude-opus-4-8`) fall away.
+/// `None` never happens for this constant pattern (every test run compiles it); it reads as no ids.
+static MODEL_ID: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?-u)(anthropic\.)?claude-([a-z]+)-([0-9]+)(?:-([0-9]+))?").ok());
 
 /// family -> latest id, id -> display name. Empty maps, never absent, when the text has nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -77,6 +80,7 @@ pub(crate) fn from_text(text: &[u8], into: &mut Catalog) {
             }
         }
     }
+    provider_ids(text, into, OPEN_TAIL);
 }
 
 /// Chunked, the tail of each chunk carried into the next so a
@@ -89,12 +93,77 @@ pub(crate) fn from_binary(path: &Path, chunk: usize, overlap: usize) -> std::io:
     loop {
         let n = f.read(&mut buf)?;
         if n == 0 {
+            provider_ids(&text, &mut cat, 0);
+            finish(&mut cat);
             return Ok(cat);
         }
         text.extend_from_slice(buf.get(..n).unwrap_or_default());
         from_text(&text, &mut cat);
         let keep = text.len().min(overlap);
         text.drain(..text.len() - keep);
+    }
+}
+
+/// `major` and `minor` of an id, `None` past two digits: a longer run after the major is a date
+/// (`claude-opus-4-20250514` is Opus 4), a longer major is no model id at all.
+fn version(c: &regex::bytes::Captures<'_>) -> Option<(u32, Option<u32>)> {
+    let num = |i| {
+        c.get(i)
+            .map(|m| latin1(m.as_bytes()))
+            .filter(|s| s.len() <= 2)
+            .and_then(|s| s.parse().ok())
+    };
+    Some((num(3)?, num(4)))
+}
+
+/// The canonical id and the label the row shows for it: `claude-opus-5-6`, `Opus 5.6`.
+fn id_and_label(family: &str, major: u32, minor: Option<u32>) -> (String, String) {
+    let mut name = family.chars();
+    let title: String = name.next().map(|f| f.to_ascii_uppercase()).into_iter().chain(name).collect();
+    match minor {
+        Some(m) => (format!("claude-{family}-{major}-{m}"), format!("{title} {major}.{m}")),
+        None => (format!("claude-{family}-{major}"), format!("{title} {major}")),
+    }
+}
+
+/// Builds without readable records (2.1.354 ships bytecode): an id counts only in its provider form
+/// (`us.anthropic.claude-opus-5-6`), so a bare id in some list (a refusal fallback, a gated
+/// preview) cannot pass for a model the build starts. A hit touching the end of `text` may be cut
+/// short (`-5` of `-5-6`): the next chunk carries it whole; the file's end is read with `open_tail` 0.
+fn provider_ids(text: &[u8], into: &mut Catalog, open_tail: usize) {
+    let Some(re) = MODEL_ID.as_ref() else { return };
+    for c in re.captures_iter(text) {
+        let complete = c.get(0).is_some_and(|m| m.end().saturating_add(open_tail) <= text.len());
+        if !complete || c.get(1).is_none() {
+            continue;
+        }
+        if let Some((major, minor)) = version(&c) {
+            let (id, label) = id_and_label(&latin1(&c[2]), major, minor);
+            into.names.entry(id).or_insert(label);
+        }
+    }
+}
+
+/// Families `latest_per_family` did not name: the highest known id of each.
+fn finish(cat: &mut Catalog) {
+    let mut best: BTreeMap<String, ((u32, u32), String)> = BTreeMap::new();
+    for id in cat.names.keys() {
+        let Some(c) = MODEL_ID
+            .as_ref()
+            .and_then(|re| re.captures(id.as_bytes()))
+            .filter(|c| c.get(1).is_none() && c[0].len() == id.len())
+        else {
+            continue;
+        };
+        let Some((major, minor)) = version(&c) else { continue };
+        let key = (major, minor.unwrap_or(0));
+        let fam = latin1(&c[2]);
+        if best.get(&fam).is_none_or(|(k, _)| key > *k) {
+            best.insert(fam, (key, id.clone()));
+        }
+    }
+    for (fam, (_, id)) in best {
+        cat.latest.entry(fam).or_insert(id);
     }
 }
 
@@ -240,139 +309,4 @@ pub(crate) fn friendly(raw: &str, cat: Option<&Catalog>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const FIXTURE: &str = concat!(
-        r#"junk{a:1}{id:"claude-fable-5",family:"fable",display_name:"Fable 5",knowledge_cutoff:"x"},"#,
-        r#"{id:"claude-fable-5-1",family:"fable",display_name:"Fable 5.1",knowledge_cutoff:"June 2026"},"#,
-        r#"{id:"claude-opus-4-8",family:"opus",display_name:"Opus 4.8"},{id:"claude-opus-5",family:"opus",display_name:"Opus 5"},"#,
-        r#"{id:"claude-sonnet-5",family:"sonnet",display_name:"Sonnet 5"},{id:"claude-haiku-4-5",family:"haiku",display_name:"Haiku 4.5"}"#,
-        r#"more junk latest_per_family:{fable:"claude-fable-5-1",opus:"claude-opus-5",sonnet:"claude-sonnet-5",haiku:"claude-haiku-4-5"},alias_migration"#
-    );
-
-    fn cat() -> Catalog {
-        let mut c = Catalog::default();
-        from_text(FIXTURE.as_bytes(), &mut c);
-        c
-    }
-
-    fn label(cat: Option<&Catalog>, fam: &str) -> String {
-        family_labels(cat).into_iter().find(|(f, _)| f == fam).map(|(_, l)| l).unwrap()
-    }
-
-    #[test]
-    fn friendly_names_without_a_catalog() {
-        assert_eq!(friendly("claude-fable-5-1[1m]", None), "Fable 5.2[1M]");
-        assert_eq!(friendly("fable", None), "Fable 5.2");
-        assert_eq!(friendly("opus[1m]", None), "Opus 5.5[1M]");
-        assert_eq!(friendly("claude-sonnet-4-6", None), "Sonnet 5.5");
-        assert_eq!(
-            friendly("sonnet[1m]", None),
-            "Sonnet 5.5",
-            "a saved sonnet[1m] default draws no [1M] bracket"
-        );
-        assert_eq!(friendly("haiku", None), "Haiku 5.5");
-        let long = "some-unknown-model-id-xyz-12345678";
-        let cut = friendly(long, None);
-        assert!(
-            cut.chars().count() <= 24 && long.starts_with(cut.trim_end_matches('\u{2026}')),
-            "{cut}"
-        );
-    }
-
-    #[test]
-    fn the_catalog_parser_reads_records_and_the_latest_map() {
-        let c = cat();
-        assert_eq!(c.latest.get("fable").map(String::as_str), Some("claude-fable-5-1"));
-        assert_eq!(c.names.len(), 6);
-        assert_eq!(c.names.get("claude-fable-5-1").map(String::as_str), Some("Fable 5.1"));
-        let mut empty = Catalog::default();
-        from_text(b"nothing here", &mut empty);
-        assert_eq!(empty, Catalog::default());
-    }
-
-    #[test]
-    fn family_labels_follow_the_catalog_and_fall_back() {
-        let c = cat();
-        assert_eq!(label(Some(&c), "fable"), "Fable 5.1");
-        assert_eq!(label(Some(&c), "opus"), "Opus 5");
-        assert_eq!(label(None, "fable"), "Fable 5.2");
-        let partial = Catalog {
-            latest: [("fable".to_owned(), "claude-fable-9".to_owned())].into(),
-            names: BTreeMap::new(),
-        };
-        assert_eq!(
-            label(Some(&partial), "fable"),
-            "Fable 5.2",
-            "a latest id with no display name keeps the static label"
-        );
-        assert_eq!(
-            family_labels(None).iter().map(|(f, _)| f.as_str()).collect::<Vec<_>>(),
-            ["fable", "opus", "sonnet", "haiku"]
-        );
-    }
-
-    #[test]
-    fn friendly_names_with_a_catalog() {
-        let c = cat();
-        assert_eq!(friendly("fable[1m]", Some(&c)), "Fable 5.1[1M]");
-        assert_eq!(
-            friendly("claude-fable-5[1m]", Some(&c)),
-            "Fable 5[1M]",
-            "a pinned older id is NOT shadowed"
-        );
-        assert_eq!(friendly("us.anthropic.claude-opus-4-8", Some(&c)), "Opus 4.8");
-        assert_eq!(friendly("sonnet", Some(&c)), "Sonnet 5");
-        assert_eq!(friendly("sonnet[1m]", Some(&c)), "Sonnet 5");
-    }
-
-    #[test]
-    fn chunked_read_and_cache_against_a_fake_binary() {
-        let dir = std::env::temp_dir().join(format!("claude-auto-rs-catalog-{}", crate::log::new_run_id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let (bin, cache) = (dir.join("claude.exe"), dir.join("models.json"));
-        let padded = format!("{}{FIXTURE}{}", "x".repeat(4000), "y".repeat(9000));
-        std::fs::write(&bin, &padded).unwrap();
-        let chunked = from_binary(&bin, 4096, 1024).unwrap();
-        assert_eq!(chunked.names.len(), 6, "records straddling a chunk boundary are still found");
-        assert_eq!(chunked.latest.get("opus").map(String::as_str), Some("claude-opus-5"));
-
-        assert_eq!(
-            load(&bin, &cache, false).map(|c| c.1),
-            Some(Source::Binary),
-            "the first read scans the binary"
-        );
-        assert!(cache.exists(), "the scan result is written");
-        let (second, src) = load(&bin, &cache, false).unwrap();
-        assert_eq!(src, Source::Cache, "an unchanged binary is served from the cache");
-        assert_eq!(second, chunked, "names and latest survive the JSON round trip");
-        std::fs::write(&bin, padded.replace("Fable 5.1", "Fable 5.2")).unwrap();
-        let (third, src) = load(&bin, &cache, false).unwrap();
-        assert_eq!(
-            (src, third.names.get("claude-fable-5-1").map(String::as_str)),
-            (Source::Binary, Some("Fable 5.2"))
-        );
-        std::fs::write(&cache, "not json {{{").unwrap();
-        assert_eq!(
-            load(&bin, &cache, false).map(|c| c.1),
-            Some(Source::Binary),
-            "a corrupt cache is rescanned"
-        );
-        assert_eq!(load(&dir.join("missing.exe"), &cache, false), None);
-        std::fs::write(&bin, "no catalog in this build").unwrap();
-        assert_eq!(load(&bin, &cache, false), None, "a build without latest_per_family yields None");
-
-        let (pbin, pcache) = (dir.join("p.exe"), dir.join("p.json"));
-        std::fs::write(&pbin, FIXTURE).unwrap();
-        assert_eq!(load(&pbin, &pcache, true), None, "preview: a cold cache is not scanned");
-        assert!(!pcache.exists(), "preview: nothing is written");
-        load(&pbin, &pcache, false).unwrap();
-        assert_eq!(
-            load(&pbin, &pcache, true).map(|c| c.1),
-            Some(Source::Cache),
-            "preview: a warm cache is served"
-        );
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}
+mod tests;

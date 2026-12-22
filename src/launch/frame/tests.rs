@@ -490,10 +490,7 @@ fn model_row_weak_to_strong_and_fable_cell() {
     let line = &f.lines[usize::try_from(hit.y).unwrap()];
     let at = |label: &str| line.find(label).unwrap_or_else(|| panic!("{label} missing: {line}"));
     assert!(
-        !line.contains("default")
-            && at("Haiku 5.5") < at("Sonnet 5.5")
-            && at("Sonnet 5.5") < at("Opus 5.5[1M]")
-            && at("Opus 5.5[1M]") < at("Fable 5.2"),
+        !line.contains("default") && at("Haiku") < at("Sonnet") && at("Sonnet") < at("Opus[1M]") && at("Opus[1M]") < at("Fable"),
         "no default cell; haiku, sonnet, opus, fable: {line}"
     );
     assert!(f.lines.iter().any(|l| l.contains("fable (2 h ago) 15%")), "{:#?}", f.lines);

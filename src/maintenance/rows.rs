@@ -450,7 +450,7 @@ mod tests {
         let mut e = RowsEditor::new(&cur, Style { color: false, ascii: true });
         let f = e.draw((100, 30));
         let line = |n: &str| f.lines.iter().find(|l| l.contains(n)).cloned().unwrap();
-        assert!(line("model").contains("hidden -> Fable 5.2"), "{}", line("model"));
+        assert!(line("model").contains("hidden -> Fable"), "{}", line("model"));
         assert!(line("effort").contains("hidden -> claude default"), "{}", line("effort"));
         assert!(line(" mode ").contains("hidden -> normal"), "{}", line(" mode "));
     }

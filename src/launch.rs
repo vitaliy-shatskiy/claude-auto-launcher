@@ -97,10 +97,10 @@ fn base_rows() -> Vec<RowDef> {
     model.fresh = "default".into();
     model.values.extend(MODEL_FAMILY_KEYS.iter().map(|(_, k)| (*k).to_owned()));
     model.labels = pairs(&[
-        ("fable", "Fable 5.2"),
-        ("opus1m", "Opus 5.5[1M]"),
-        ("sonnet1m", "Sonnet 5.5"),
-        ("haiku", "Haiku 5.5"),
+        ("fable", "Fable"),
+        ("opus1m", "Opus[1M]"),
+        ("sonnet1m", "Sonnet"),
+        ("haiku", "Haiku"),
     ]);
     model.args = pairs(&[
         ("fable", "fable"),

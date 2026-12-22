@@ -338,7 +338,7 @@ mod tests {
         let l = default_labels(&p);
         assert_eq!(
             l.get("Model").map(String::as_str),
-            Some("Opus 5.5"),
+            Some("Opus"),
             "through the friendly-name shortener"
         );
         assert_eq!(l.get("Effort").map(String::as_str), Some("high"));

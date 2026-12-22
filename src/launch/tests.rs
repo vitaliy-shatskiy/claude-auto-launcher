@@ -403,7 +403,7 @@ fn honest_label_names_the_pin() {
     let r = four();
     assert_eq!(
         honest_default_label(&r, "default (Fable 5.1[1M])", Some(&[]), RowName::Model),
-        "default (Opus 5.5[1M])"
+        "default (Opus[1M])"
     );
     assert_eq!(
         honest_default_label(&r, "fable", Some(&[]), RowName::Advisor),
