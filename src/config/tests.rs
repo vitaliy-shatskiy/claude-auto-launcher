@@ -1,6 +1,6 @@
 use super::*;
 
-fn ctx() -> PathCtx {
+pub(super) fn ctx() -> PathCtx {
     PathCtx {
         home: PathBuf::from(r"C:\Users\someone"),
         cwd: PathBuf::from(r"C:\work"),
@@ -376,15 +376,6 @@ fn save_keys_writes_its_keys_and_keeps_the_rest() {
     save_keys(fresh.to_str().unwrap(), &[("mouse", serde_json::json!(false))]).unwrap();
     assert!(!parse_config(&std::fs::read_to_string(&fresh).unwrap(), "x", &ctx()).mouse);
     std::fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
-fn a_config_naming_the_retired_advisor_row_loads_silently_and_keeps_the_rest() {
-    let text = r#"{"rows":["account","Advisor","effort"],"hiddenValues":{"advisor":"off","effort":"high"}}"#;
-    let cfg = parse_config(text, "x", &ctx());
-    assert_eq!(cfg.warnings, [] as [String; 0]);
-    assert_eq!(cfg.rows, Some(vec![RowName::Account, RowName::Effort]));
-    assert_eq!(cfg.hidden_values, BTreeMap::from([(RowName::Effort, "high".to_owned())]));
 }
 
 #[test]

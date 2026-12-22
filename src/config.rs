@@ -3,16 +3,18 @@
 
 mod plugins;
 mod roster;
+mod row_keys;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::launch::{CONFIG_ROWS, MODEL_FAMILY_KEYS, Roster, RowName};
+use crate::launch::{MODEL_FAMILY_KEYS, RowName};
 pub use plugins::{PathProblem, PluginSpec, parse_plugins, path_problem};
 use roster::default_account;
 pub use roster::{Account, parse_roster};
+use row_keys::{hidden_values, row_list};
 
 /// Distinct on purpose: two accounts sharing a colour is the confusion a tint exists to prevent.
 pub const ALLOWED_TINTS: [&str; 6] = ["Green", "Magenta", "Cyan", "Blue", "Yellow", "Red"];
@@ -432,55 +434,6 @@ fn name_list<T: Copy + PartialEq>(raw: &Value, key: &str, what: &str, known: &[(
         warnings.push(format!("{key}: unknown {what} {} ignored (known: {names})", unknown.join(", ")));
     }
     (!out.is_empty()).then_some(out)
-}
-
-/// `rows`: account is always drawn, first when unlisted.
-fn row_list(raw: &Value, warnings: &mut Vec<String>) -> Option<Vec<RowName>> {
-    let lower: Vec<String> = CONFIG_ROWS.iter().map(|r| r.key()).collect();
-    let known: Vec<(&str, RowName)> = lower.iter().map(String::as_str).zip(CONFIG_ROWS).collect();
-    let current = match raw {
-        Value::Array(items) => Value::Array(items.iter().filter(|v| !RowName::is_retired(ps_str(v).trim())).cloned().collect()),
-        other => other.clone(),
-    };
-    let mut rows = name_list(&current, "rows", "row name(s)", &known, warnings)?;
-    if !rows.contains(&RowName::Account) {
-        rows.insert(0, RowName::Account);
-    }
-    Some(rows)
-}
-
-/// `hiddenValues`: row name -> one of that row's values (account excluded); a bad entry warns and
-/// is skipped. Checked against the model row as `modelOrder` leaves it.
-fn hidden_values(raw: &Value, model_order: Option<&[String]>, warnings: &mut Vec<String>) -> BTreeMap<RowName, String> {
-    let mut out = BTreeMap::new();
-    let Value::Object(map) = raw else {
-        warnings.push("hiddenValues must be an object of row name -> value; ignored".into());
-        return out;
-    };
-    let catalog = Roster::catalog(model_order);
-    for (key, v) in map {
-        if RowName::is_retired(key) {
-            continue;
-        }
-        let value = ps_str(v);
-        let def = RowName::parse(key)
-            .filter(|r| CONFIG_ROWS.contains(r) && *r != RowName::Account)
-            .and_then(|r| catalog.def(r));
-        let Some(def) = def else {
-            warnings.push(format!("hiddenValues: '{key}' is not a row that can be hidden; ignored"));
-            continue;
-        };
-        match def.canonical(&value) {
-            Some(c) => {
-                out.insert(def.name, c.to_owned());
-            }
-            None => warnings.push(format!(
-                "hiddenValues: '{value}' is not a {key} value ({}); ignored",
-                def.values.join(", ")
-            )),
-        }
-    }
-    out
 }
 
 /// `modelOrder`: family names, stored lower case.

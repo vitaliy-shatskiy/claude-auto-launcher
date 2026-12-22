@@ -3,6 +3,7 @@
 //! the schema uses, which refuses any other keyword so the schema cannot outgrow it unnoticed.
 
 use super::*;
+use crate::launch::CONFIG_ROWS;
 
 const SCHEMA: &str = include_str!("../../schema/claude-auto.schema.json");
 const SHIPPED: [(&str, &str); 2] = [

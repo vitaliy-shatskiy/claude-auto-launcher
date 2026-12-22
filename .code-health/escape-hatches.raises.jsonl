@@ -1,2 +1,0 @@
-{"key":"rs-max-lines:src/config.rs","from":784,"to":791,"reason":"retired-row read-past for old configs (advisor removal) belongs to the config parse and its tests; 7 and 9 lines"}
-{"key":"rs-max-lines:src/config/tests.rs","from":615,"to":624,"reason":"retired-row read-past for old configs (advisor removal) belongs to the config parse and its tests; 7 and 9 lines"}
