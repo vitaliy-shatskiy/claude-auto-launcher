@@ -1,5 +1,5 @@
 # A keyboard walk over the launch page: switch accounts (each brings its remembered choices),
-# then step model, effort and advisor; in maintenance's rows editor move a row and hide mode.
+# then step model, effort and permission; in maintenance's rows editor move a row and hide mode.
 # The recording stops on the launch page: nothing is launched.
 # Run from the repository root after `cargo build --release`:  vhs docs/media/launch-walk.tape
 # The demo home from demo-setup.ps1 is a throwaway folder under %TEMP%: no real config, prefs or
@@ -30,7 +30,7 @@ Sleep 4s
 Show
 Sleep 1.5s
 
-# Accounts: each tab restores its own model, effort, advisor and permission, and its limits.
+# Accounts: each tab restores its own model, effort and permission, and its limits.
 Right
 Sleep 1.2s
 Right
@@ -40,7 +40,7 @@ Sleep 600ms
 Left
 Sleep 1.2s
 
-# Rows: model, effort, advisor.
+# Rows: model, effort, permission.
 Down
 Sleep 600ms
 Right
@@ -60,7 +60,7 @@ Sleep 900ms
 Left
 Sleep 1.2s
 
-# Row editing lives in maintenance: u, then l opens the rows editor; ctrl+w moves advisor above
+# Row editing lives in maintenance: u, then l opens the rows editor; ctrl+w moves permission above
 # effort, ctrl+x hides mode (it stays in place, dimmed), enter saves, esc back to the launch page.
 Type "u"
 Sleep 1.5s
