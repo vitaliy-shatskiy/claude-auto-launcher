@@ -19,9 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ### Fixed
 
-- Model row: a Claude Code build without readable model records (2.1.354) is read from its
-  provider ids, so the row names the versions the aliases start; with nothing readable it names
-  the family alone, never a guessed version.
+- Model row: a Claude Code build without readable model records (2.1.352 on) is read from its
+  provider ids, so the row names the versions the aliases start; with nothing readable, or an
+  id that leaves a doubt, it names the family alone, never a guessed version.
 - Sharing: an account's `settings.json` that differs only in the effort of a model (`modelSettings`,
   where Claude Code now keeps it) is no longer relinked, so each account keeps its own `/model` effort.
 

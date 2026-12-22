@@ -20,7 +20,7 @@
 <br>
 
 <p align="center">
-  <img alt="The launch page on a wide terminal: the launch panel with account tabs and five-hour usage, model Opus, effort xhigh, advisor opus and permission auto for the main account; the projects list under it; on the right the main account's limits, two running Claude Code sessions and the installed Claude Code version" src="docs/media/launch-screen.png" width="100%">
+  <img alt="The launch page on a wide terminal: the launch panel with account tabs and five-hour usage, model Opus, effort xhigh and permission auto for the main account; the projects list under it; on the right the main account's limits, two running Claude Code sessions and the installed Claude Code version" src="docs/media/launch-screen.png" width="100%">
   <br>
   <sub>The launch page on three demo accounts: each tab brings back its own choices and shows its usage once something writes it (see <b>Files it writes</b>); the projects and what is running sit beside it.</sub>
 </p>
@@ -221,7 +221,7 @@ shows the selected project and its sessions. Narrower, the projects and the sess
 the launch page. `r` on a project opens the session picker; `u` on the launch panel opens maintenance.
 
 <p align="center">
-  <a href="docs/media/launch-walk.mp4"><img alt="A keyboard walk on the launch page: switching between three accounts brings back each one's model, effort, advisor and permission and its limits, then the model, effort and advisor rows are stepped; u opens maintenance, l its rows editor, where the advisor row moves above effort and mode is hidden; maintenance reports the rows saved and the launch page shows the new order" src="docs/media/launch-walk.gif" width="100%"></a>
+  <a href="docs/media/launch-walk.mp4"><img alt="A keyboard walk on the launch page: switching between three accounts brings back each one's model, effort and permission and its limits, then the model, effort and permission rows are stepped; u opens maintenance, l its rows editor, where the permission row moves above effort and mode is hidden; maintenance reports the rows saved and the launch page shows the new order" src="docs/media/launch-walk.gif" width="100%"></a>
   <br>
   <sub>Switching accounts brings back each one's choices, the rows are stepped, then the rows editor in maintenance reorders and hides rows.</sub>
 </p>
@@ -736,7 +736,7 @@ The launcher sets `CLAUDE_AUTO_LAUNCHED=1` on the session it starts.
   `CLAUDE_AUTO_INPUT_TRACE=1`.
 - `~/.claude/claude-auto-hash-cache.json` - the maintenance screen's version-check cache.
 - `~/.claude/claude-auto-models.json` - the model catalog read out of `claude.exe`, keyed on the
-  binary's path, size and mtime.
+  binary's path, size and mtime and on the launcher's scan rule.
 - `~/.claude/claude-auto-update.json` - the Claude Code release channel's last answer (30 minutes,
   a failure 5).
 - `~/.claude/claude-auto-self-update.json` - claude-auto self-update's last check and what its

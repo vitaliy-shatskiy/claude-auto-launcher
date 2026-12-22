@@ -86,18 +86,21 @@ fn friendly_names_with_a_catalog() {
     assert_eq!(friendly("sonnet[1m]", Some(&c)), "Sonnet 5");
 }
 
-/// A 2.1.354-style build: no records, only bare ids, packed back to back as a bytecode string
-/// table packs them. `claude-opus-9-9` has no provider twin, so it is not a model this build starts.
+/// A 2.1.354-style build: no records, only ids, packed back to back as a bytecode string table
+/// packs them, each winner in its provider and its bare form. `claude-opus-9-9` has no provider
+/// twin, so it is not a model this build starts.
 const BYTECODE: &[u8] = b"\x00us.anthropic.claude-opus-4-5-20251101-v1:0\x01us.anthropic.claude-opus-5-6\x02\
-    claude-sonnet-4-5claude-opus-5-6claude-opus-4-8[1m]\x00information.us.anthropic.claude-sonnet-5-6original\
+    claude-sonnet-4-5claude-opus-5-6claude-opus-4-8[1m]\x00claude-haiku-5-5claude-sonnet-5-6tier_8_40\x00\
+    claude-fable-5-2tier_4_20\x00information.us.anthropic.claude-sonnet-5-6original\
     \x00us.anthropic.claude-sonnet-5\x00bundleus.anthropic.claude-fable-5-2\x00us.anthropic.claude-haiku-5-5us\
     \x00us.anthropic.claude-opus-4-20250514-v1:0\x00claude-opus-9-9\x00global.anthropic.claude-fable-5-1[1m]\x00tail";
 
 fn scanned(text: &[u8]) -> Catalog {
     let mut c = Catalog::default();
     from_text(text, &mut c);
-    provider_ids(text, &mut c, 0);
-    finish(&mut c);
+    let mut ids = SeenIds::default();
+    ids.read(text, 0, 0);
+    finish(&mut c, ids);
     c
 }
 
@@ -121,30 +124,80 @@ fn a_build_without_records_is_read_from_its_provider_ids() {
 
 #[test]
 fn provider_id_edge_cases() {
-    // (text, family, the id that family's alias is read to start)
-    let cases: [(&[u8], &str, Option<&str>); 9] = [
-        (b"us.anthropic.claude-opus-4-5-20251101-v1 ", "opus", Some("claude-opus-4-5")),
-        (b"us.anthropic.claude-opus-4-20250514-v1 ", "opus", Some("claude-opus-4")),
-        (b"us.anthropic.claude-opus-5 ", "opus", Some("claude-opus-5")),
-        (b"us.anthropic.claude-opus-5-6[1m] ", "opus", Some("claude-opus-5-6")),
+    // (text, family, the id that family's alias is read to start; `None` = the plain family name)
+    let cases: [(&[u8], &str, Option<&str>); 16] = [
         (
-            b"us.anthropic.claude-opus-5-6us.anthropic.claude-opus-4-8 ",
+            b"us.anthropic.claude-opus-4-5-20251101-v1 claude-opus-4-5 ",
+            "opus",
+            Some("claude-opus-4-5"),
+        ),
+        (
+            b"us.anthropic.claude-opus-4-20250514-v1 claude-opus-4 ",
+            "opus",
+            Some("claude-opus-4"),
+        ),
+        (b"us.anthropic.claude-opus-5 claude-opus-5 ", "opus", Some("claude-opus-5")),
+        (
+            b"us.anthropic.claude-opus-5-6[1m] claude-opus-5-6 ",
             "opus",
             Some("claude-opus-5-6"),
         ),
-        (b"anthropic.claude-sonnet-4-6lean ", "sonnet", Some("claude-sonnet-4-6")),
-        (b"us.anthropic.claude-opus-123 ", "opus", None),
-        (b"claude-opus-5-6 bare, no provider ", "opus", None),
         (
-            b"us.anthropic.claude-opus-5-10 us.anthropic.claude-opus-5-9 ",
+            b"us.anthropic.claude-opus-5-6us.anthropic.claude-opus-4-8 claude-opus-5-6claude-opus-4-8 ",
+            "opus",
+            Some("claude-opus-5-6"),
+        ),
+        (
+            b"anthropic.claude-sonnet-4-6lean claude-sonnet-4-6 ",
+            "sonnet",
+            Some("claude-sonnet-4-6"),
+        ),
+        (b"us.anthropic.claude-opus-123 claude-opus-123 ", "opus", None),
+        (b"claude-opus-5-6 bare, no provider ", "opus", None),
+        (b"us.anthropic.claude-opus-5-6 provider, no bare ", "opus", None),
+        (
+            b"us.anthropic.claude-opus-5-10 us.anthropic.claude-opus-5-9 claude-opus-5-9 claude-opus-5-10 ",
             "opus",
             Some("claude-opus-5-10"),
+        ),
+        // "3D view" packed behind the provider id: no Opus 5.63, no older Opus 5.5 either.
+        (
+            b"us.anthropic.claude-opus-5-63D view us.anthropic.claude-opus-5-5 claude-opus-5-6 claude-opus-5-5 ",
+            "opus",
+            None,
+        ),
+        // "1020UsernamePassword" behind it: the id is unreadable, the older one must not win.
+        (
+            b"us.anthropic.claude-opus-5-61020UsernamePassword us.anthropic.claude-opus-5-5 claude-opus-5-6 claude-opus-5-5 ",
+            "opus",
+            None,
+        ),
+        // Eight digits, but no date: not Opus 5.
+        (
+            b"us.anthropic.claude-opus-5-61234567 us.anthropic.claude-opus-5 claude-opus-5 ",
+            "opus",
+            None,
+        ),
+        // The same two behind the bare id: it confirms nothing, not even `claude-opus-5`.
+        (b"us.anthropic.claude-opus-5-6 claude-opus-5-63D view ", "opus", None),
+        (b"us.anthropic.claude-opus-5 claude-opus-5-61020UsernamePassword ", "opus", None),
+        // One family's doubt is its own.
+        (
+            b"us.anthropic.claude-opus-5-61020 us.anthropic.claude-haiku-5-5 claude-haiku-5-5 ",
+            "haiku",
+            Some("claude-haiku-5-5"),
         ),
     ];
     for (text, fam, want) in cases {
         let c = scanned(text);
         assert_eq!(c.latest.get(fam).map(String::as_str), want, "{}", latin1(text));
     }
+}
+
+#[test]
+fn an_unsure_family_names_no_version_for_a_pinned_id_either() {
+    let c = scanned(b"us.anthropic.claude-opus-5-63D view us.anthropic.claude-opus-5 claude-opus-5-6 claude-opus-5 ");
+    assert_eq!(friendly("claude-opus-5-6", Some(&c)), "Opus", "not the shorter id's Opus 5");
 }
 
 #[test]
@@ -167,15 +220,23 @@ fn records_win_over_provider_ids() {
 }
 
 #[test]
-fn an_id_split_over_a_chunk_boundary_is_read_whole() {
+fn any_chunk_size_gives_the_whole_file_result() {
+    // Two more families: one never bare (a chunk cut inside `anthropic.` must not make it so), one
+    // with digits packed behind its id (a cut inside them must not make it readable).
+    let unsure: &[u8] = b"us.anthropic.claude-mythos-5-1\x00us.anthropic.claude-saga-5-61020User claude-saga-5-6 claude-saga-5 ";
+    let text = [b"x".repeat(100).as_slice(), unsure, BYTECODE].concat();
+    let whole = scanned(&text);
+    assert_eq!(
+        whole.latest.keys().collect::<Vec<_>>(),
+        ["fable", "haiku", "opus", "sonnet"],
+        "the fixture's two unsure families stay out"
+    );
     let dir = std::env::temp_dir().join(format!("claude-auto-rs-split-{}", crate::log::new_run_id()));
     std::fs::create_dir_all(&dir).unwrap();
     let bin = dir.join("claude.exe");
-    std::fs::write(&bin, [b"x".repeat(100).as_slice(), BYTECODE].concat()).unwrap();
-    let whole = scanned(&std::fs::read(&bin).unwrap());
-    for chunk in 101..240 {
-        let c = from_binary(&bin, chunk, 64).unwrap();
-        assert_eq!(c, whole, "chunk {chunk}: no truncated id like claude-opus-5 from claude-opus-5-6");
+    std::fs::write(&bin, &text).unwrap();
+    for chunk in 1..=text.len() + 1 {
+        assert_eq!(from_binary(&bin, chunk, 64).unwrap(), whole, "chunk {chunk}");
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -191,9 +252,27 @@ fn a_fallback_catalog_is_cached_and_rescanned_on_change() {
     assert_eq!(load(&bin, &cache, false).map(|c| c.1), Some(Source::Binary));
     let (hit, src) = load(&bin, &cache, false).unwrap();
     assert_eq!((src, label(Some(&hit), "sonnet")), (Source::Cache, "Sonnet 5.6".to_owned()));
-    std::fs::write(&bin, [BYTECODE, b"us.anthropic.claude-sonnet-5-7 "].concat()).unwrap();
+    std::fs::write(&bin, [BYTECODE, b"us.anthropic.claude-sonnet-5-7 claude-sonnet-5-7 "].concat()).unwrap();
     let (changed, src) = load(&bin, &cache, false).unwrap();
     assert_eq!((src, label(Some(&changed), "sonnet")), (Source::Binary, "Sonnet 5.7".to_owned()));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_cache_of_an_earlier_scan_rule_is_rescanned() {
+    let dir = std::env::temp_dir().join(format!("claude-auto-rs-scan-rev-{}", crate::log::new_run_id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (bin, cache) = (dir.join("claude.exe"), dir.join("models.json"));
+    std::fs::write(&bin, BYTECODE).unwrap();
+    let meta = std::fs::metadata(&bin).unwrap();
+    let old = json!({
+        "Key": format!("{}|{}|{}", bin.display(), meta.len(), ticks(meta.modified().unwrap())),
+        "Latest": {"opus": "claude-opus-5-63"},
+        "Names": {"claude-opus-5-63": "Opus 5.63"}
+    });
+    std::fs::write(&cache, old.to_string()).unwrap();
+    let (cat, src) = load(&bin, &cache, false).unwrap();
+    assert_eq!((src, label(Some(&cat), "opus")), (Source::Binary, "Opus 5.6".to_owned()));
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -203,7 +282,11 @@ fn the_installed_binary_labels() {
     let home = PathBuf::from(std::env::var("USERPROFILE").unwrap());
     let bin = bin_path(&home);
     let cat = from_binary(&bin, CHUNK_BYTES, OVERLAP_BYTES).unwrap();
-    println!("{} -> {:?}", bin.display(), family_labels(Some(&cat)));
+    let labels = family_labels(Some(&cat));
+    println!("{} -> {labels:?}", bin.display());
+    for (family, label) in labels {
+        assert!(label.contains(|c: char| c.is_ascii_digit()), "{family} names no version: {label}");
+    }
 }
 
 #[test]

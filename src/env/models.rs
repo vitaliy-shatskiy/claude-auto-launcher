@@ -1,10 +1,11 @@
 //! The model catalog read out of the installed `claude.exe`. The binary embeds one
 //! `{id:"...",family:"...",display_name:"..."}` record per model and a `latest_per_family:{...}`
-//! map, exactly what each alias starts. A build without them (bytecode, 2.1.354 on) is read from
-//! its provider ids, the highest per family. The scan is cached per binary (path, size, write
-//! time); every failure degrades to the static labels, which name no version.
+//! map, exactly what each alias starts. A build without them (bytecode, 2.1.352 on) is read from
+//! its provider ids, the highest per family, unless they leave a doubt. The scan is cached per
+//! binary (path, size, write time) and scan rule; every failure degrades to the static labels,
+//! which name no version.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -17,23 +18,26 @@ use serde_json::{Value, json};
 /// the next release. Same four families, same order, always.
 pub(crate) const STATIC_FAMILY_LABELS: [(&str, &str); 4] = [("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")];
 
+/// Part of the cache key: raise it with every change of what a scan reads out of the same binary.
+const SCAN_REVISION: u32 = 2;
 const CHUNK_BYTES: usize = 8 << 20;
 /// Bytes at the end of a chunk an id may still continue into (`claude-opus-5-` + `6`).
 const OPEN_TAIL: usize = 2;
 const OVERLAP_BYTES: usize = 64 << 10;
+const PROVIDER_PREFIX: &str = "anthropic.";
 
 #[expect(clippy::expect_used, reason = "constant patterns, proven by every test run")]
+fn pattern(text: &str) -> Regex {
+    Regex::new(text).expect("constant pattern")
+}
+
 static RECORD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?-u)\{id:"(claude-[a-z0-9.-]+)",family:"([a-z]+)",display_name:"([^"\\]+)""#).expect("record pattern"));
-#[expect(clippy::expect_used, reason = "constant patterns, proven by every test run")]
-static LATEST: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"(?-u)latest_per_family:\{((?:[a-z]+:"claude-[a-z0-9.-]+",?)+)\}"#).expect("latest pattern"));
-#[expect(clippy::expect_used, reason = "constant patterns, proven by every test run")]
-static PAIR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?-u)([a-z]+):"([^"]+)""#).expect("pair pattern"));
+    LazyLock::new(|| pattern(r#"(?-u)\{id:"(claude-[a-z0-9.-]+)",family:"([a-z]+)",display_name:"([^"\\]+)""#));
+static LATEST: LazyLock<Regex> = LazyLock::new(|| pattern(r#"(?-u)latest_per_family:\{((?:[a-z]+:"claude-[a-z0-9.-]+",?)+)\}"#));
+static PAIR: LazyLock<Regex> = LazyLock::new(|| pattern(r#"(?-u)([a-z]+):"([^"]+)""#));
 /// `[provider.]anthropic.` (group 1, optional), family, major, minor; stops at any non-digit, so
 /// `[1m]`, `-v1` and a packed neighbour (`claude-opus-5-6claude-opus-4-8`) fall away.
-/// `None` never happens for this constant pattern (every test run compiles it); it reads as no ids.
-static MODEL_ID: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"(?-u)(anthropic\.)?claude-([a-z]+)-([0-9]+)(?:-([0-9]+))?").ok());
+static ID_PATTERN: LazyLock<Regex> = LazyLock::new(|| pattern(r"(?-u)(anthropic\.)?claude-([a-z]+)-([0-9]+)(?:-([0-9]+))?"));
 
 /// family -> latest id, id -> display name. Empty maps, never absent, when the text has nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -80,7 +84,6 @@ pub(crate) fn from_text(text: &[u8], into: &mut Catalog) {
             }
         }
     }
-    provider_ids(text, into, OPEN_TAIL);
 }
 
 /// Chunked, the tail of each chunk carried into the next so a
@@ -88,82 +91,132 @@ pub(crate) fn from_text(text: &[u8], into: &mut Catalog) {
 pub(crate) fn from_binary(path: &Path, chunk: usize, overlap: usize) -> std::io::Result<Catalog> {
     let mut f = std::fs::File::open(path)?;
     let mut cat = Catalog::default();
+    let mut ids = SeenIds::default();
+    let mut cut_head = 0;
     let mut buf = vec![0u8; chunk];
     let mut text: Vec<u8> = Vec::new();
     loop {
         let n = f.read(&mut buf)?;
         if n == 0 {
-            provider_ids(&text, &mut cat, 0);
-            finish(&mut cat);
+            ids.read(&text, cut_head, 0);
+            finish(&mut cat, ids);
             return Ok(cat);
         }
         text.extend_from_slice(buf.get(..n).unwrap_or_default());
         from_text(&text, &mut cat);
-        let keep = text.len().min(overlap);
-        text.drain(..text.len() - keep);
-    }
-}
-
-/// `major` and `minor` of an id, `None` past two digits: a longer run after the major is a date
-/// (`claude-opus-4-20250514` is Opus 4), a longer major is no model id at all.
-fn version(c: &regex::bytes::Captures<'_>) -> Option<(u32, Option<u32>)> {
-    let num = |i| {
-        c.get(i)
-            .map(|m| latin1(m.as_bytes()))
-            .filter(|s| s.len() <= 2)
-            .and_then(|s| s.parse().ok())
-    };
-    Some((num(3)?, num(4)))
-}
-
-/// The canonical id and the label the row shows for it: `claude-opus-5-6`, `Opus 5.6`.
-fn id_and_label(family: &str, major: u32, minor: Option<u32>) -> (String, String) {
-    let mut name = family.chars();
-    let title: String = name.next().map(|f| f.to_ascii_uppercase()).into_iter().chain(name).collect();
-    match minor {
-        Some(m) => (format!("claude-{family}-{major}-{m}"), format!("{title} {major}.{m}")),
-        None => (format!("claude-{family}-{major}"), format!("{title} {major}")),
-    }
-}
-
-/// Builds without readable records (2.1.354 ships bytecode): an id counts only in its provider form
-/// (`us.anthropic.claude-opus-5-6`), so a bare id in some list (a refusal fallback, a gated
-/// preview) cannot pass for a model the build starts. A hit touching the end of `text` may be cut
-/// short (`-5` of `-5-6`): the next chunk carries it whole; the file's end is read with `open_tail` 0.
-fn provider_ids(text: &[u8], into: &mut Catalog, open_tail: usize) {
-    let Some(re) = MODEL_ID.as_ref() else { return };
-    for c in re.captures_iter(text) {
-        let complete = c.get(0).is_some_and(|m| m.end().saturating_add(open_tail) <= text.len());
-        if !complete || c.get(1).is_none() {
-            continue;
-        }
-        if let Some((major, minor)) = version(&c) {
-            let (id, label) = id_and_label(&latin1(&c[2]), major, minor);
-            into.names.entry(id).or_insert(label);
+        ids.read(&text, cut_head, OPEN_TAIL);
+        if text.len() > overlap {
+            text.drain(..text.len() - overlap);
+            cut_head = PROVIDER_PREFIX.len();
         }
     }
 }
 
-/// Families `latest_per_family` did not name: the highest known id of each.
-fn finish(cat: &mut Catalog) {
-    let mut best: BTreeMap<String, ((u32, u32), String)> = BTreeMap::new();
-    for id in cat.names.keys() {
-        let Some(c) = MODEL_ID
-            .as_ref()
-            .and_then(|re| re.captures(id.as_bytes()))
-            .filter(|c| c.get(1).is_none() && c[0].len() == id.len())
-        else {
-            continue;
+/// The versions sort within a family, so the last id of a family is its highest.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct ModelId {
+    family: String,
+    major: u32,
+    minor: Option<u32>,
+}
+
+impl ModelId {
+    /// `None` when a digit run is neither a number of 1-2 digits nor, after the major, a date
+    /// (`claude-opus-4-20250514` is Opus 4): the string table has no separators, so digits of the
+    /// next string (`claude-opus-5-6` + `1020User`) read as part of the id.
+    fn parse(c: &regex::bytes::Captures<'_>) -> Option<Self> {
+        let number = |run: &str| run.parse().ok().filter(|_| run.len() <= 2);
+        let minor = match c.get(4).map(|m| latin1(m.as_bytes())) {
+            Some(run) if run.len() == 8 && run.starts_with("20") => None,
+            Some(run) => Some(number(&run)?),
+            None => None,
         };
-        let Some((major, minor)) = version(&c) else { continue };
-        let key = (major, minor.unwrap_or(0));
-        let fam = latin1(&c[2]);
-        if best.get(&fam).is_none_or(|(k, _)| key > *k) {
-            best.insert(fam, (key, id.clone()));
+        Some(Self {
+            family: latin1(&c[2]),
+            major: number(&latin1(&c[3]))?,
+            minor,
+        })
+    }
+
+    /// The canonical id and the label the row shows for it: `claude-opus-5-6`, `Opus 5.6`.
+    fn id_and_label(&self) -> (String, String) {
+        let Self { family, major, minor } = self;
+        let mut name = family.chars();
+        let title: String = name.next().map(|f| f.to_ascii_uppercase()).into_iter().chain(name).collect();
+        match minor {
+            Some(m) => (format!("claude-{family}-{major}-{m}"), format!("{title} {major}.{m}")),
+            None => (format!("claude-{family}-{major}"), format!("{title} {major}")),
         }
     }
-    for (fam, (_, id)) in best {
-        cat.latest.entry(fam).or_insert(id);
+}
+
+/// The ids of a build without readable records. Only a provider id (`us.anthropic.claude-opus-5-6`)
+/// names a model the build starts: a bare one may sit in some list (a refusal fallback, a gated
+/// preview). The bare ones confirm it: one packed digit can pass for a version (`-5-6` + `3D view`
+/// = 5.63), and the same id elsewhere in the table has another neighbour.
+#[derive(Debug, Default)]
+struct SeenIds {
+    provider: BTreeSet<ModelId>,
+    bare: BTreeSet<ModelId>,
+    /// Families with an unreadable provider id: the highest readable one may be an older model.
+    unsure: BTreeSet<String>,
+}
+
+impl SeenIds {
+    /// A hit touching the end of `text` may be cut short (`-5` of `-5-6`): the next chunk carries
+    /// it whole; the file's end is read with `open_tail` 0. A hit in the first `cut_head` bytes may
+    /// have lost its `anthropic.` to the cut: the chunk before had it whole.
+    fn read(&mut self, text: &[u8], cut_head: usize, open_tail: usize) {
+        for c in ID_PATTERN.captures_iter(text) {
+            let whole = c
+                .get(0)
+                .is_some_and(|m| m.start() >= cut_head && m.end().saturating_add(open_tail) <= text.len());
+            if !whole {
+                continue;
+            }
+            match (ModelId::parse(&c), c.get(1).is_some()) {
+                (Some(id), true) => {
+                    self.provider.insert(id);
+                }
+                (Some(id), false) => {
+                    self.bare.insert(id);
+                }
+                (None, true) => {
+                    self.unsure.insert(latin1(&c[2]));
+                }
+                (None, false) => {}
+            }
+        }
+    }
+}
+
+/// Families `latest_per_family` did not name: the highest known id of each. A family whose highest
+/// provider id has no bare twin, or with an unreadable one, gets nothing: the row names it alone.
+fn finish(cat: &mut Catalog, ids: SeenIds) {
+    let SeenIds {
+        provider,
+        bare,
+        mut unsure,
+    } = ids;
+    let highest: BTreeMap<&str, &ModelId> = provider.iter().map(|id| (id.family.as_str(), id)).collect();
+    unsure.extend(highest.into_values().filter(|id| !bare.contains(id)).map(|id| id.family.clone()));
+    for id in provider.iter().filter(|id| !unsure.contains(&id.family)) {
+        let (id, label) = id.id_and_label();
+        cat.names.entry(id).or_insert(label);
+    }
+    let known: BTreeMap<ModelId, String> = cat
+        .names
+        .keys()
+        .filter_map(|name| {
+            let c = ID_PATTERN.captures(name.as_bytes()).filter(|c| c[0].len() == name.len())?;
+            Some((ModelId::parse(&c)?, name.clone()))
+        })
+        .collect();
+    let latest: BTreeMap<String, String> = known.into_iter().map(|(id, name)| (id.family, name)).collect();
+    for (family, id) in latest {
+        if !unsure.contains(&family) {
+            cat.latest.entry(family).or_insert(id);
+        }
     }
 }
 
@@ -175,13 +228,12 @@ fn ticks(t: SystemTime) -> i128 {
     }
 }
 
-/// `'{FullName}|{Length}|{LastWriteTimeUtc.Ticks}'`: the PowerShell launcher's key, so both
-/// launchers share one cache file.
+/// `{full path}|{length}|{write time in .NET ticks}|scan{revision}`.
 fn cache_key(bin: &Path) -> Option<String> {
     let m = std::fs::metadata(bin).ok()?;
     let full = std::path::absolute(bin).ok()?.to_string_lossy().into_owned();
     Some(format!(
-        "{}|{}|{}",
+        "{}|{}|{}|scan{SCAN_REVISION}",
         full.strip_prefix(r"\\?\").unwrap_or(&full),
         m.len(),
         ticks(m.modified().ok()?)

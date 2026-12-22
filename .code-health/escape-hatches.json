@@ -52,7 +52,7 @@
     "rust-expect:clippy::cast_possible_truncation": 6,
     "rust-expect:clippy::cast_precision_loss": 7,
     "rust-expect:clippy::cast_sign_loss": 1,
-    "rust-expect:clippy::expect_used": 4,
+    "rust-expect:clippy::expect_used": 2,
     "rust-expect:clippy::many_single_char_names": 7,
     "rust-expect:clippy::naive_bytecount": 1,
     "rust-expect:clippy::permissions_set_readonly_false": 1,
