@@ -1,4 +1,4 @@
-╭─ ✻ claude-auto ───────────────────────────────────────────────────────────────────────── 1.0.2 ─╮
+╭─ ✻ claude-auto ───────────────────────────────────────────────────────────────────────── 1.1.0 ─╮
 │ ❯ account      [work 88%] ┊ personal ┊ low                                                      │
 │   remote       ● [on] ○ off ○ on+QR ○ stop server                                               │
 │   model        ○ Haiku ○ Sonnet ● [Opus[1M]] ○ Fable                                            │

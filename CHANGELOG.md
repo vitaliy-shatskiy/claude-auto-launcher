@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-22
+
 ### Added
 
 - Launch screen: a `code mode` row (`default`, `on`, `off`), remembered per account, sets
@@ -787,7 +789,8 @@ First public release.
   decoded as text, for terminals that send them that way.
 - 15-check verification gate (`tests\checkpoint.ps1`).
 
-[Unreleased]: https://github.com/vitaliy-shatskiy/claude-auto-launcher/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/vitaliy-shatskiy/claude-auto-launcher/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/vitaliy-shatskiy/claude-auto-launcher/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/vitaliy-shatskiy/claude-auto-launcher/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/vitaliy-shatskiy/claude-auto-launcher/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/vitaliy-shatskiy/claude-auto-launcher/compare/v0.9.1...v1.0.0

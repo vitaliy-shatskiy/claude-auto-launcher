@@ -1,4 +1,4 @@
-╭─ ✻ claude-auto ───────────────────────────────────────────────────── 1.0.2 ─╮╭─ limits · work ────────────────────────────────╮
+╭─ ✻ claude-auto ───────────────────────────────────────────────────── 1.1.0 ─╮╭─ limits · work ────────────────────────────────╮
 │ ❯ account      [work] ┊ personal ┊ low                                      ││  no data yet                                   │
 │   remote       ● [on] ○ off ○ on+QR ○ stop server                           ││  fills in after the first session              │
 │   model        ○ Haiku ○ Sonnet ● [Opus[1M]] ○ Fable                        ││                                                │
